@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import PilotageFrame from "../PilotageFrame";
+import HygieneTraceability from "./HygieneTraceability";
 
 const sb = createClient(
   "https://ldwgsogeqreywbqulqyj.supabase.co",
@@ -32,6 +33,7 @@ export default function HygienePage() {
 
   return (
     <PilotageFrame current="hygiene" title="Hygiène">
+      <HygieneTraceability client={sb} />
       <iframe
         className="hygieneDemoFrame"
         src="/hygiene-demo/index.html"

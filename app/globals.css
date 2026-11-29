@@ -768,3 +768,22 @@ nav.dashboard-tabs a.active{background:var(--olive);color:#fff}
     text-align: left;
   }
 }
+
+.hygieneTrace { margin-bottom: 18px; }
+.hygieneTrace label { display: grid; gap: 4px; margin-block: 10px; }
+.hygieneTrace form { display: block; }
+.hygieneTrace fieldset { display: grid; gap: 3px; padding: 0; border: 0; min-width: 0; }
+.hygieneTrace button, .hygieneUpload, .hygieneTrace input, .hygieneTrace select {
+  min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+  background: white; color: inherit; font: inherit;
+}
+.hygieneTrace button, .hygieneUpload { cursor: pointer; }
+.hygieneTrace .hygieneSave { color: white; background: var(--olive); }
+.hygieneTracePhoto { display: flex; flex-wrap: wrap; gap: 8px; }
+.hygieneTrace .hygieneUpload { position: relative; display: inline-grid; place-items: center; }
+.hygieneUpload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.hygieneUpload:focus-within { outline: 2px solid var(--olive); }
+.hygieneThumbnail { display: block; max-width: 100%; max-height: 220px; object-fit: contain; }
+.hygieneTrace article { border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
+.hygienePhotoDialog { width: min(720px, 94vw); max-height: 90dvh; padding: 16px; }
+.hygienePhotoDialog img { display: block; margin-top: 10px; max-width: 100%; }
