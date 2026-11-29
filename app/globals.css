@@ -704,3 +704,67 @@ nav.dashboard-tabs a.active{background:var(--olive);color:#fff}
     margin:-12px -12px 15px
   }
 }
+
+.hygieneDemoFrame {
+  display: block;
+  width: 100%;
+  height: 72dvh;
+  border: 0;
+}
+
+@media (max-width: 900px) {
+  .mobileNav {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .mobileNav > a,
+  .mobileNavMenu > summary {
+    display: grid;
+    align-content: center;
+    min-height: 44px;
+    padding: 2px 0;
+    font-size: clamp(.625rem, 2.8vw, .8125rem);
+  }
+
+  .mobileNavMenu > summary {
+    list-style: none;
+    text-align: center;
+    cursor: pointer;
+    color: var(--olive);
+    font-weight: 700;
+  }
+
+  .mobileNavMenu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mobileNavMenu > summary span {
+    font-size: 19px;
+  }
+
+  .mobileNavPanel {
+    position: absolute;
+    inset-inline: 8px;
+    bottom: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    max-height: min(70dvh, 390px);
+    overflow: auto;
+    padding: 8px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px 12px 0 0;
+    box-shadow: var(--shadow);
+  }
+
+  .mobileNavPanel a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: .875rem;
+    text-align: left;
+  }
+}

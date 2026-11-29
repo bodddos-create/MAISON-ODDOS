@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hygiène Maison Oddos</title>
+<link rel="stylesheet" href="hygiene.css">
+</head>
+<body><main><section id="hygiene" class="active">
+      <div class="hy-intro"><div><p>MAISON ODDOS</p><h2>À faire aujourd’hui</h2><p id="hy-date"></p></div>
+      <label>Établissement<select id="hy-site"><option>Villa Valleyre</option><option>La Maison du Parc</option><option value="all">Les deux restaurants</option></select></label></div>
+      <p class="hy-note">Mode essai · Données sur cet appareil. Utilisez des données fictives.</p>
+      <div class="hy-grid" id="hy-actions">
+        <button data-type="Température">Températures<span>Relever un équipement</span></button>
+        <button data-type="Nettoyage">Nettoyage<span>Valider une tâche</span></button>
+        <button data-type="Livraison">Livraisons<span>Enregistrer une réception</span></button>
+        <button data-type="Traçabilité">Traçabilité<span>Enregistrer un lot</span></button>
+      </div>
+      <div class="hy-panel"><h3>Suivi du jour</h3><div id="hy-summary"></div></div>
+      <div class="hy-panel"><div class="hy-heading"><h3>Registre et anomalies</h3><button id="hy-print" type="button">Imprimer / PDF</button></div><div id="hy-log"></div></div>
+      <dialog id="hy-dialog"><form id="hy-form">
+        <h3 id="hy-title"></h3><label>Nom ou initiales<input name="author" required maxlength="70"></label>
+        <div id="hy-fields"></div><p id="hy-feedback" role="status"></p>
+        <div class="hy-heading"><button type="button" id="hy-cancel">Annuler</button><button class="hy-primary">Enregistrer</button></div>
+      </form></dialog>
+    </section></main><script src="hygiene.js"></script></body>
+</html>

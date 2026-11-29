@@ -1,4 +1,6 @@
 "use client";
+import MobilePilotageNav from "./MobilePilotageNav";
+import { navigation } from "./pilotageNavigation";
 import { useEffect, useMemo, useState } from "react";
 import ClockManager from "./ClockManager";
 import { createClient } from "@supabase/supabase-js";
@@ -812,34 +814,10 @@ export default function Home() {
     year: "numeric",
   }).format(new Date());
 
-  const dashboardItems = [
-    ["direction", "⌂", "Vue d’ensemble"],
-    ["personnel", "♙", "Personnel"],
-    ["factures", "▤", "Factures & avoirs"],
-    ["historique", "Z", "Z"],
-    ["evolution-ca", "↗", "Évolution du CA"],
-    ["analyse-produits", "◇", "Analyse produits"],
-    ["visites-sites", "◫", "Visites site web"],
-    ["reservations", "◷", "Réservations"],
-    ["demandes-groupes", "◇", "Groupes & privatisation"],
-    ["charges", "€", "Charges"],
-    ["stocks", "◫", "Stocks"],
-    ["bons-cadeaux", "□", "Bons cadeaux · Scan QR"],
-    ["saisie", "＋", "Saisie manuelle"],
-  ];
-
   const openDashboardItem = (key) => {
-    if (
-      [
-        "evolution-ca",
-        "analyse-produits",
-        "reservations",
-        "bons-cadeaux",
-        "demandes-groupes",
-        "visites-sites",
-      ].includes(key)
-    ) {
-      window.location.href = `/${key}`;
+    const item = navigation.find((entry) => entry.key === key);
+    if (item && !item.href.startsWith("/?") && item.href !== "/") {
+      window.location.href = item.href;
       return;
     }
 
@@ -860,7 +838,7 @@ export default function Home() {
         </div>
 
         <nav className="dashboard-tabs" aria-label="Rubriques de pilotage">
-          {dashboardItems.map(([key, icon, label]) => (
+          {navigation.map(({ key, icon, label }) => (
             <button
               key={key}
               className={tab === key ? "active" : ""}
@@ -1662,22 +1640,7 @@ export default function Home() {
       )}
       </main>
 
-      <nav className="mobileNav" aria-label="Navigation mobile">
-        {dashboardItems
-          .filter(([key]) =>
-            ["direction", "personnel", "factures", "historique", "evolution-ca"].includes(key),
-          )
-          .map(([key, icon, label]) => (
-            <button
-              key={key}
-              className={tab === key ? "active" : ""}
-              onClick={() => openDashboardItem(key)}
-            >
-              <span>{icon}</span>
-              {key === "direction" ? "Accueil" : label.split(" ")[0]}
-            </button>
-          ))}
-      </nav>
+      <MobilePilotageNav current={tab} onNavigate={openDashboardItem} />
     </div>
   );
 }
