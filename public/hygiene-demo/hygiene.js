@@ -10,10 +10,13 @@
   const day = date => new Intl.DateTimeFormat('fr-FR',{timeZone:timezone,dateStyle:'short'}).format(date);
   const timestamp = date => new Intl.DateTimeFormat('fr-FR',{timeZone:timezone,dateStyle:'short',timeStyle:'short'}).format(date);
   const villa = 'Villa Valleyre';
-  const villaEquipment = [
-    'Frigo 1', 'Frigo 2', 'Frigo 3', 'Frigo 4',
-    'Chambre froide positive', 'Chambre froide négative'
-  ];
+  const villaFridges = ['Frigo 1', 'Frigo 2', 'Frigo 3', 'Frigo 4'];
+  const villaEquipment = [...villaFridges, 'Chambre froide positive', 'Chambre froide négative'];
+  const fridgeRange = { minimum: 1, maximum: 6 };
+  const temperatureRange = (restaurant, equipment) =>
+    restaurant === villa && villaFridges.includes(equipment) ? fridgeRange : null;
+  const outsideRange = (value, maximum, minimum) =>
+    Number(value) > Number(maximum) || (minimum != null && Number(value) < Number(minimum));
   const templates = {
     Température: '<label>Équipement<input name="item" required placeholder="Ex. chambre froide"></label><label>Température relevée (°C)<input name="value" type="number" inputmode="decimal" step="0.1" required></label><label>Limite haute prévue dans le PMS (°C)<input name="limit" type="number" inputmode="decimal" step="0.1" required></label>',
     Nettoyage: '<label>Zone ou tâche<input name="item" required placeholder="Ex. plan de travail cuisine"></label><label>Résultat<select name="result"><option>Effectué</option><option>Anomalie</option></select></label>',
@@ -62,7 +65,11 @@
       add(article,'strong',entry.type + ' · ' + entry.item);
       add(article,'p',entry.site + ' · ' + timestamp(new Date(entry.time)) + ' · ' + entry.author);
       const details = [entry.result, entry.reference, entry.supplier, entry.note];
-      if (entry.type === 'Température') details.unshift(entry.value + ' °C (limite ' + entry.limit + ' °C)');
+      if (entry.type === 'Température') {
+        const range = entry.minimum == null ? 'limite ' + entry.limit + ' °C' :
+          'plage ' + entry.minimum + ' à ' + entry.limit + ' °C';
+        details.unshift(entry.value + ' °C (' + range + ')');
+      }
       add(article,'p',details.filter(Boolean).join(' · '));
       if (!entry.issue) return;
       if (entry.close) {
@@ -89,6 +96,15 @@
       equipment.add(new Option('Choisir un équipement', ''));
       villaEquipment.forEach(item => equipment.add(new Option(item, item)));
       fields.querySelector('input[name="item"]').replaceWith(equipment);
+      const maximum = fields.querySelector('[name="limit"]');
+      const rangeNote = add(fields,'p','');
+      rangeNote.setAttribute('aria-live','polite');
+      equipment.addEventListener('change', () => {
+        const range = temperatureRange(site.value,equipment.value);
+        maximum.readOnly = Boolean(range);
+        maximum.value = range?.maximum ?? '';
+        rangeNote.textContent = range ? 'Plage configurée : ' + range.minimum + ' à ' + range.maximum + ' °C inclus.' : '';
+      });
     }
     dialog.showModal();
   }
@@ -118,7 +134,12 @@
         }
         entry.close = {...data,time};
       } else {
-        const issue = (type === 'Température' && Number(data.value) > Number(data.limit)) ||
+        const range = type === 'Température' ? temperatureRange(site.value,data.item) : null;
+        if (range) {
+          data.minimum = range.minimum;
+          data.limit = range.maximum;
+        }
+        const issue = (type === 'Température' && outsideRange(data.value,data.limit,data.minimum)) ||
           ['Anomalie','Refusée'].includes(data.result);
         if (issue && !data.note) {
           feedback.textContent = 'Indiquez l’action prise ou le motif de l’écart.';
