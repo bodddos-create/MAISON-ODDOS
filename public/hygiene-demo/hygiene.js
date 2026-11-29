@@ -9,6 +9,11 @@
   const timezone = 'Europe/Paris';
   const day = date => new Intl.DateTimeFormat('fr-FR',{timeZone:timezone,dateStyle:'short'}).format(date);
   const timestamp = date => new Intl.DateTimeFormat('fr-FR',{timeZone:timezone,dateStyle:'short',timeStyle:'short'}).format(date);
+  const villa = 'Villa Valleyre';
+  const villaEquipment = [
+    'Frigo 1', 'Frigo 2', 'Frigo 3', 'Frigo 4',
+    'Chambre froide positive', 'Chambre froide négative'
+  ];
   const templates = {
     Température: '<label>Équipement<input name="item" required placeholder="Ex. chambre froide"></label><label>Température relevée (°C)<input name="value" type="number" inputmode="decimal" step="0.1" required></label><label>Limite haute prévue dans le PMS (°C)<input name="limit" type="number" inputmode="decimal" step="0.1" required></label>',
     Nettoyage: '<label>Zone ou tâche<input name="item" required placeholder="Ex. plan de travail cuisine"></label><label>Résultat<select name="result"><option>Effectué</option><option>Anomalie</option></select></label>',
@@ -41,6 +46,15 @@
     }
     const today = visible.filter(entry => day(new Date(entry.time)) === day(now));
     Object.keys(templates).forEach(label => add(summary,'p',label + ' · ' + today.filter(entry => entry.type === label).length + ' saisie(s)'));
+    if (site.value === villa || site.value === 'all') {
+      const measured = new Set(today.filter(entry =>
+        entry.site === villa && entry.type === 'Température'
+      ).map(entry => entry.item));
+      const completed = villaEquipment.filter(item => measured.has(item)).length;
+      add(summary,'h4',villa + ' · Températures · ' + completed + '/' + villaEquipment.length);
+      const list = add(summary,'ul','');
+      villaEquipment.forEach(item => add(list,'li',item + ' · ' + (measured.has(item) ? 'Relevé saisi' : 'À relever')));
+    }
     if (!visible.length) add(log,'p','Aucune saisie pour cet établissement.');
     visible.reverse().forEach(entry => {
       const article = document.createElement('article');
@@ -68,6 +82,14 @@
     byId('hy-title').textContent = label;
     fields.innerHTML = id ? '<label>Action corrective vérifiée<textarea name="note" required></textarea></label>' :
       templates[label] + '<label>Commentaire ou action prise<textarea name="note"></textarea></label>';
+    if (!id && label === 'Température' && site.value === villa) {
+      const equipment = document.createElement('select');
+      equipment.name = 'item';
+      equipment.required = true;
+      equipment.add(new Option('Choisir un équipement', ''));
+      villaEquipment.forEach(item => equipment.add(new Option(item, item)));
+      fields.querySelector('input[name="item"]').replaceWith(equipment);
+    }
     dialog.showModal();
   }
   byId('hy-actions').addEventListener('click', event => {
