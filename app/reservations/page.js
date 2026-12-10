@@ -157,48 +157,67 @@ export default function ReservationsAdmin() {
     [establishments],
   );
 
-  function playReservationSound() {
+  async function playReservationSound() {
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContext) return;
+      if (!AudioContext) return false;
       const context = audioContextRef.current || new AudioContext();
       audioContextRef.current = context;
-      context.resume();
-      [0, 0.22, 0.44].forEach((delay, index) => {
+      if (context.state !== "running") {
+        await Promise.race([context.resume(), new Promise((resolve) => window.setTimeout(resolve, 750))]);
+      }
+      if (context.state !== "running") return false;
+      const now = context.currentTime;
+      [0, 0.26, 0.52, 1.05, 1.31, 1.57].forEach((delay, index) => {
         const oscillator = context.createOscillator();
         const gain = context.createGain();
-        const start = context.currentTime + delay;
-        oscillator.type = "sine";
-        oscillator.frequency.value = [659, 784, 988][index];
+        const start = now + delay;
+        oscillator.type = "triangle";
+        oscillator.frequency.value = [740, 988, 1175][index % 3];
         gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(0.28, start + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.82, start + 0.025);
+        gain.gain.setValueAtTime(0.82, start + 0.13);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.23);
         oscillator.connect(gain);
         gain.connect(context.destination);
+        oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
         oscillator.start(start);
-        oscillator.stop(start + 0.2);
+        oscillator.stop(start + 0.24);
       });
+      return true;
     } catch (error) {
       console.warn("reservation sound", error);
+      return false;
     }
   }
 
   async function activateAlerts() {
-    let permission = "unsupported";
-    if ("Notification" in window) {
-      permission = Notification.permission;
-      if (permission === "default") permission = await Notification.requestPermission();
-      setNotificationPermission(permission);
-    }
+    // Unlock audio during the click, before a notification prompt can consume it.
+    const sound = playReservationSound();
     window.localStorage.setItem("reservation-alerts-enabled", "true");
     alertsEnabledRef.current = true;
     setAlertsEnabled(true);
-    playReservationSound();
-    if (permission === "denied") {
-      setMessage("Sonnerie activée. Les notifications du téléphone sont bloquées dans les réglages du navigateur.");
-    } else {
-      setMessage("Alertes activées. Vous entendrez cette sonnerie à la prochaine réservation.");
+    let permission = "unsupported";
+    if ("Notification" in window) {
+      permission = Notification.permission;
+      try {
+        if (permission === "default") permission = await Notification.requestPermission();
+      } catch {
+        permission = "unsupported";
+      }
+      setNotificationPermission(permission);
     }
+    const played = await sound;
+    setMessage(played
+      ? "Sonnerie activée et test joué. Gardez cette page ouverte."
+      : "Le navigateur n’a pas pu jouer la sonnerie. Vérifiez le son de l’onglet et cliquez sur Tester la sonnerie.");
+  }
+
+  async function testReservationSound() {
+    const played = await playReservationSound();
+    setMessage(played
+      ? "Test joué. Si le son est faible, augmentez le volume de l’appareil."
+      : "Le navigateur n’a pas pu jouer la sonnerie. Vérifiez le son de cet onglet.");
   }
 
   useEffect(() => {
@@ -819,6 +838,12 @@ export default function ReservationsAdmin() {
           {isManagement && <button className={view === "settings" ? "active" : "secondary"} onClick={() => setView("settings")}>Horaires et fermetures</button>}
           {isManagement && <button className={view === "team" ? "active" : "secondary"} onClick={() => setView("team")}>Accès équipe</button>}
         </div>
+        {["service", "reservations"].includes(view) && <div className="reservationFilters">
+          <button type="button" className={alertsEnabled ? "secondary" : ""} onClick={activateAlerts}>
+            {alertsEnabled ? "Réactiver la sonnerie" : "Activer la sonnerie"}
+          </button>
+          <button type="button" className="secondary" onClick={testReservationSound}>Tester la sonnerie</button>
+        </div>}
         {message && <p className="message">{message}</p>}
         {alertsEnabled && notificationPermission === "granted" && <p className="reservationAlertStatus">Sonnerie et notifications du téléphone actives. Gardez cette page ouverte en arrière-plan.</p>}
         {alertsEnabled && notificationPermission !== "granted" && <p className="reservationAlertStatus">Sonnerie active lorsque cette page reste ouverte.</p>}
