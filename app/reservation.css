@@ -11,3 +11,17 @@
 @media(max-width:760px){.projectionSummary{grid-template-columns:1fr}.projectionList>div{grid-template-columns:1fr auto}.projectionList>div b{grid-column:1/-1;grid-row:2}.saleEditForm{grid-template-columns:1fr}}
 .menuLabel{padding:6px 10px;border-radius:8px;background:#f1eee6;color:#35452d;font-weight:700;font-size:14px}
 .bookingEvents{margin-top:30px;padding:19px 20px;border-left:3px solid var(--olive);background:#eeefe8;border-radius:0 12px 12px 0}.bookingIntro .bookingEvents p{font-size:16px;line-height:1.55;margin:0}.bookingIntro .bookingEvents p+p{margin-top:16px}.bookingEvents a{font-weight:800;color:#315e36;text-decoration:underline;text-underline-offset:3px}
+
+.serviceBook { display: grid; gap: 1rem; }
+.serviceBookHead, .serviceBookSlot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; }
+.serviceBookHead h2, .serviceBookGroup h3, .serviceBookHead p { margin: 0; }
+.serviceBookHead p { margin-top: .2rem; }
+.serviceBookClosed { margin: 0; padding: .65rem .85rem; border-radius: .55rem; background: #f5ebd7; color: #594319; }
+.serviceBookGroup { display: grid; gap: .55rem; }
+.serviceBookPending { padding: .85rem; border: 1px solid #d5b986; border-radius: .75rem; background: #fcf8ee; }
+.serviceBookRow { border: 1px solid #dcded6; border-radius: .65rem; background: #fff; color: #252b21; }
+.serviceBookRow summary { display: list-item; padding: .75rem .9rem; cursor: pointer; overflow-wrap: anywhere; }
+.serviceBookRow summary > span:first-of-type { display: inline-flex; flex-direction: column; vertical-align: middle; margin-right: .65rem; gap: .12rem; }
+.serviceBookRow summary small { color: #555e4f; }
+.serviceBookDetails { padding: 0 .9rem .8rem; overflow-wrap: anywhere; }
+.serviceBookDetails p { margin: .35rem 0; }
