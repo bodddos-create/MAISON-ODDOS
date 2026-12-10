@@ -55,9 +55,10 @@ export default function ReservationsAdmin() {
   const [services, setServices] = useState([]);
   const [settings, setSettings] = useState([]);
   const [exceptions, setExceptions] = useState([]);
-  const [view, setView] = useState("reservations");
+  const [view, setView] = useState("service");
   const [selectedEstablishment, setSelectedEstablishment] = useState("");
   const [reservationEstablishment, setReservationEstablishment] = useState("all");
+  const [servicePeriod, setServicePeriod] = useState("all");
   const [filter, setFilter] = useState("upcoming");
   const [today, setToday] = useState(parisToday);
   const [projectionRestaurant, setProjectionRestaurant] = useState("all");
@@ -760,6 +761,42 @@ export default function ReservationsAdmin() {
   if (!user) return <main><section><h2>Accès protégé</h2><p>Connectez-vous à l’espace équipe Maison Oddos.</p><a href="/equipe"><button>Se connecter</button></a></section></main>;
   if (!isManagement && !isReservationStaff) return <main><section><h2>Accès refusé</h2><p>Ce compte n’est pas autorisé à gérer les réservations.</p><button onClick={logout}>Déconnexion</button></section></main>;
 
+  const scopedEstablishments = isManagement ? establishments : establishments.filter((item) => item.id === profile.establishment_id);
+  const bookRows = restaurantReservations.filter((item) => item.reservation_date === today &&
+    (isManagement || item.establishment_id === profile.establishment_id) &&
+    (servicePeriod === "all" || servicePeriod === (timeValue(item.reservation_time) < "17:00" ? "midi" : "soir")));
+  const pendingToday = bookRows.filter((item) => item.status === "pending");
+  const confirmedToday = bookRows.filter((item) => item.status === "confirmed");
+  const covers = (items) => items.reduce((sum, item) => sum + Number(item.party_size || 0), 0);
+  const parisTime = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()).replace(":", "");
+  const nextArrival = confirmedToday.find((item) => timeValue(item.reservation_time).replace(":", "") >= parisTime);
+  const slots = new Map();
+  for (const item of bookRows.filter((item) => item.status !== "pending")) {
+    const time = timeValue(item.reservation_time);
+    if (!slots.has(time)) slots.set(time, []);
+    slots.get(time).push(item);
+  }
+  const renderServiceRow = (item) => (
+    <details className="serviceBookRow" key={item.id}>
+      <summary>
+        <span><strong>{item.customer_name} · {item.party_size} pers.</strong>
+          <small>{names[item.establishment_id] || "Restaurant"}{item.reservation_type === "privatisation" ? " · Privatisation" : ""}</small>
+        </span>
+        <span className={`status status-${item.status}`}>{statusLabels[item.status] || item.status}</span>
+      </summary>
+      <div className="serviceBookDetails">
+        {item.notes && <p className="reservationNote">{item.notes}</p>}
+        {item.phone && <p><a href={`tel:${item.phone}`}>{item.phone}</a></p>}
+        {item.email && <p>{item.email}</p>}
+        <div className="reservationFilters">
+          {(isManagement || item.reservation_type !== "privatisation") && item.status === "pending" && <button onClick={() => changeStatus(item.id, "confirmed")}>Confirmer</button>}
+          {(isManagement || item.reservation_type !== "privatisation") && item.status === "confirmed" && <button className="secondary" onClick={() => changeStatus(item.id, "completed")}>Marquer terminée</button>}
+          <button className="secondary" onClick={() => { setFilter("all"); setView("reservations"); }}>Ouvrir le planning</button>
+        </div>
+      </div>
+    </details>
+  );
+
   const pendingCount = restaurantReservations.filter((item) => item.status === "pending" && item.reservation_date >= today).length;
   const confirmedCount = restaurantReservations.filter((item) => item.status === "confirmed" && item.reservation_date >= today).length;
   const upcomingCovers = restaurantReservations.filter((item) => item.status === "confirmed" && item.reservation_date >= today).reduce((sum, item) => sum + Number(item.party_size || 0), 0);
@@ -772,7 +809,8 @@ export default function ReservationsAdmin() {
     >
       <section>
         <div className="reservationViewTabs">
-          <button className={view === "reservations" ? "active" : "secondary"} onClick={() => setView("reservations")}>Réservations</button>
+          <button className={view === "service" ? "active" : "secondary"} onClick={() => setView("service")}>Cahier de service</button>
+          <button className={view === "reservations" ? "active" : "secondary"} onClick={() => setView("reservations")}>Planning</button>
           {isManagement && <button className={`commercialTab ${view === "commercial" ? "active" : ""}`} onClick={() => setView("commercial")}>Saisie commerciale</button>}
           {isManagement && <button className={view === "settings" ? "active" : "secondary"} onClick={() => setView("settings")}>Horaires et fermetures</button>}
           {isManagement && <button className={view === "team" ? "active" : "secondary"} onClick={() => setView("team")}>Accès équipe</button>}
@@ -781,7 +819,40 @@ export default function ReservationsAdmin() {
         {alertsEnabled && notificationPermission === "granted" && <p className="reservationAlertStatus">Sonnerie et notifications du téléphone actives. Gardez cette page ouverte en arrière-plan.</p>}
         {alertsEnabled && notificationPermission !== "granted" && <p className="reservationAlertStatus">Sonnerie active lorsque cette page reste ouverte.</p>}
 
-        {view === "reservations" ? <>
+        {view === "service" ? <div className="serviceBook">
+          <div className="serviceBookHead">
+            <div><h2>Aujourd’hui</h2><p>{new Date(`${today}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</p></div>
+            <div className="reservationFilters" aria-label="Restaurant">
+              {isManagement && [{ id: "all", name: "Les deux restaurants" }, ...scopedEstablishments].map((item) => (
+                <button key={item.id} aria-pressed={reservationEstablishment === item.id} className={reservationEstablishment === item.id ? "active" : "secondary"} onClick={() => setReservationEstablishment(item.id)}>{item.name}</button>
+              ))}
+              {!isManagement && <strong>{names[profile.establishment_id] || "Votre restaurant"}</strong>}
+            </div>
+          </div>
+          {scopedEstablishments.filter((item) => (reservationEstablishment === "all" || reservationEstablishment === item.id) &&
+            settings.some((setting) => setting.establishment_id === item.id && setting.online_enabled === false)).map((item) => (
+              <p className="serviceBookClosed" key={item.id}>{item.name} · Réservations en ligne fermées</p>
+          ))}
+          <div className="reservationFilters" aria-label="Service">
+            {[["all", "Journée"], ["midi", "Midi"], ["soir", "Soir"]].map(([value, label]) => (
+              <button key={value} aria-pressed={servicePeriod === value} className={servicePeriod === value ? "active" : "secondary"} onClick={() => setServicePeriod(value)}>{label}</button>
+            ))}
+          </div>
+          <div className="grid">
+            <article className="card"><span>Couverts confirmés</span><strong>{covers(confirmedToday)}</strong></article>
+            <article className="card"><span>Demandes à traiter</span><strong>{pendingToday.length}</strong></article>
+            <article className="card"><span>Prochaine arrivée</span><strong>{nextArrival ? timeValue(nextArrival.reservation_time) : "—"}</strong></article>
+          </div>
+          {pendingToday.length > 0 && <div className="serviceBookGroup serviceBookPending">
+            <h3>À confirmer</h3>
+            {pendingToday.map((item) => <div key={item.id}><small>{timeValue(item.reservation_time)}</small>{renderServiceRow(item)}</div>)}
+          </div>}
+          {[...slots].map(([time, items]) => <div className="serviceBookGroup" key={time}>
+            <div className="serviceBookSlot"><h3>{time}</h3><span>{covers(items.filter((item) => item.status === "confirmed"))} couverts confirmés</span></div>
+            {items.map(renderServiceRow)}
+          </div>)}
+          {!bookRows.length && <div className="formCard"><p>Aucune réservation pour ce service.</p></div>}
+        </div> : view === "reservations" ? <>
           <div className="grid">
             <article className="card"><span>À confirmer</span><strong>{pendingCount}</strong></article>
             <article className="card"><span>Confirmées à venir</span><strong>{confirmedCount}</strong></article>
