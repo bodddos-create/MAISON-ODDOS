@@ -30,3 +30,6 @@
 .serviceBookDate label { font-weight: 600; }
 .serviceBookDate > div { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 .serviceBookDate input { min-width: 9rem; width: auto; }
+
+.bookingRestaurantLogo { display: block; width: min(220px, 64vw); height: 74px; object-fit: contain; padding: 10px 14px; border-radius: 8px; background: #252b21; filter: none; }
+.bookingSuccess .bookingRestaurantLogo { margin: 0 auto 1rem; }
