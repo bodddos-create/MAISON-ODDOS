@@ -58,6 +58,7 @@ export default function ReservationsAdmin() {
   const [view, setView] = useState("service");
   const [selectedEstablishment, setSelectedEstablishment] = useState("");
   const [reservationEstablishment, setReservationEstablishment] = useState("all");
+  const [chosenDate, setChosenDate] = useState("");
   const [servicePeriod, setServicePeriod] = useState("all");
   const [filter, setFilter] = useState("upcoming");
   const [today, setToday] = useState(parisToday);
@@ -762,14 +763,17 @@ export default function ReservationsAdmin() {
   if (!isManagement && !isReservationStaff) return <main><section><h2>Accès refusé</h2><p>Ce compte n’est pas autorisé à gérer les réservations.</p><button onClick={logout}>Déconnexion</button></section></main>;
 
   const scopedEstablishments = isManagement ? establishments : establishments.filter((item) => item.id === profile.establishment_id);
-  const bookRows = restaurantReservations.filter((item) => item.reservation_date === today &&
+  const serviceDate = chosenDate || today;
+  const bookRows = restaurantReservations.filter((item) => item.reservation_date === serviceDate &&
     (isManagement || item.establishment_id === profile.establishment_id) &&
     (servicePeriod === "all" || servicePeriod === (timeValue(item.reservation_time) < "17:00" ? "midi" : "soir")));
-  const pendingToday = bookRows.filter((item) => item.status === "pending");
-  const confirmedToday = bookRows.filter((item) => item.status === "confirmed");
+  const pendingForDate = bookRows.filter((item) => item.status === "pending");
+  const confirmedForDate = bookRows.filter((item) => item.status === "confirmed");
   const covers = (items) => items.reduce((sum, item) => sum + Number(item.party_size || 0), 0);
   const parisTime = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()).replace(":", "");
-  const nextArrival = confirmedToday.find((item) => timeValue(item.reservation_time).replace(":", "") >= parisTime);
+  const nextArrival = serviceDate === today
+    ? confirmedForDate.find((item) => timeValue(item.reservation_time).replace(":", "") >= parisTime)
+    : serviceDate > today ? confirmedForDate[0] : null;
   const slots = new Map();
   for (const item of bookRows.filter((item) => item.status !== "pending")) {
     const time = timeValue(item.reservation_time);
@@ -821,7 +825,17 @@ export default function ReservationsAdmin() {
 
         {view === "service" ? <div className="serviceBook">
           <div className="serviceBookHead">
-            <div><h2>Aujourd’hui</h2><p>{new Date(`${today}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</p></div>
+            <div><h2>{serviceDate === today ? "Aujourd’hui" : "Réservations du jour"}</h2><p>{new Date(`${serviceDate}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p></div>
+            <div className="serviceBookDate">
+              <label htmlFor="service-date">Choisir une date</label>
+              <div>
+                <input id="service-date" type="date" value={serviceDate} onChange={(event) => {
+                  const value = event.target.value;
+                  setChosenDate(value === today ? "" : value);
+                }} />
+                {serviceDate !== today && <button className="secondary" onClick={() => setChosenDate("")}>Aujourd’hui</button>}
+              </div>
+            </div>
             <div className="reservationFilters" aria-label="Restaurant">
               {isManagement && [{ id: "all", name: "Les deux restaurants" }, ...scopedEstablishments].map((item) => (
                 <button key={item.id} aria-pressed={reservationEstablishment === item.id} className={reservationEstablishment === item.id ? "active" : "secondary"} onClick={() => setReservationEstablishment(item.id)}>{item.name}</button>
@@ -839,13 +853,13 @@ export default function ReservationsAdmin() {
             ))}
           </div>
           <div className="grid">
-            <article className="card"><span>Couverts confirmés</span><strong>{covers(confirmedToday)}</strong></article>
-            <article className="card"><span>Demandes à traiter</span><strong>{pendingToday.length}</strong></article>
-            <article className="card"><span>Prochaine arrivée</span><strong>{nextArrival ? timeValue(nextArrival.reservation_time) : "—"}</strong></article>
+            <article className="card"><span>Couverts confirmés</span><strong>{covers(confirmedForDate)}</strong></article>
+            <article className="card"><span>Demandes à traiter</span><strong>{pendingForDate.length}</strong></article>
+            <article className="card"><span>{serviceDate > today ? "Première arrivée prévue" : "Prochaine arrivée"}</span><strong>{nextArrival ? timeValue(nextArrival.reservation_time) : "—"}</strong></article>
           </div>
-          {pendingToday.length > 0 && <div className="serviceBookGroup serviceBookPending">
+          {pendingForDate.length > 0 && <div className="serviceBookGroup serviceBookPending">
             <h3>À confirmer</h3>
-            {pendingToday.map((item) => <div key={item.id}><small>{timeValue(item.reservation_time)}</small>{renderServiceRow(item)}</div>)}
+            {pendingForDate.map((item) => <div key={item.id}><small>{timeValue(item.reservation_time)}</small>{renderServiceRow(item)}</div>)}
           </div>}
           {[...slots].map(([time, items]) => <div className="serviceBookGroup" key={time}>
             <div className="serviceBookSlot"><h3>{time}</h3><span>{covers(items.filter((item) => item.status === "confirmed"))} couverts confirmés</span></div>

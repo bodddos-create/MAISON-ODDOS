@@ -25,3 +25,8 @@
 .serviceBookRow summary small { color: #555e4f; }
 .serviceBookDetails { padding: 0 .9rem .8rem; overflow-wrap: anywhere; }
 .serviceBookDetails p { margin: .35rem 0; }
+
+.serviceBookDate { display: grid; gap: .3rem; }
+.serviceBookDate label { font-weight: 600; }
+.serviceBookDate > div { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.serviceBookDate input { min-width: 9rem; width: auto; }
