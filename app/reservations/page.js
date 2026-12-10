@@ -191,6 +191,19 @@ export default function ReservationsAdmin() {
     }
   }
 
+  const pendingAlertsCount = reservations.filter((item) =>
+    item.status === "pending" && item.reservation_date >= today &&
+    (isManagement || (item.establishment_id === profile?.establishment_id &&
+      item.reservation_type !== "privatisation")),
+  ).length;
+  const hasPendingAlerts = pendingAlertsCount > 0;
+
+  useEffect(() => {
+    if (!alertsEnabled || !hasPendingAlerts) return;
+    const timer = window.setInterval(() => { void playReservationSound(); }, 8000);
+    return () => window.clearInterval(timer);
+  }, [alertsEnabled, hasPendingAlerts]);
+
   async function activateAlerts() {
     // Unlock audio during the click, before a notification prompt can consume it.
     const sound = playReservationSound();
@@ -236,7 +249,10 @@ export default function ReservationsAdmin() {
       setReservations(data);
       if (!newReservations.length || !alertsEnabledRef.current) return;
 
-      playReservationSound();
+      if (newReservations.some((item) => item.status === "pending" && item.reservation_date >= parisToday() &&
+        (isManagement || (item.establishment_id === profile?.establishment_id && item.reservation_type !== "privatisation")))) {
+        void playReservationSound();
+      }
       const latest = newReservations[newReservations.length - 1];
       const restaurantName = names[latest.establishment_id] || "Maison Oddos";
       const title = newReservations.length > 1
@@ -265,7 +281,7 @@ export default function ReservationsAdmin() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [user, loading, names]);
+  }, [user, loading, names, isManagement, profile?.establishment_id]);
   const restaurantReservations = reservations.filter((reservation) => (
     reservationEstablishment === "all" ||
     reservation.establishment_id === reservationEstablishment
@@ -843,6 +859,15 @@ export default function ReservationsAdmin() {
             {alertsEnabled ? "Réactiver la sonnerie" : "Activer la sonnerie"}
           </button>
           <button type="button" className="secondary" onClick={testReservationSound}>Tester la sonnerie</button>
+        </div>}
+        {alertsEnabled && hasPendingAlerts && <div className="serviceBookClosed">
+          <strong>{pendingAlertsCount} {pendingAlertsCount === 1 ? "demande à traiter" : "demandes à traiter"}</strong>
+          <p>La sonnerie se répète toutes les 8 secondes jusqu’au traitement des demandes.</p>
+          <button type="button" className="secondary" onClick={() => {
+            setReservationEstablishment("all");
+            setFilter("pending");
+            setView("reservations");
+          }}>Afficher les demandes à confirmer</button>
         </div>}
         {message && <p className="message">{message}</p>}
         {alertsEnabled && notificationPermission === "granted" && <p className="reservationAlertStatus">Sonnerie et notifications du téléphone actives. Gardez cette page ouverte en arrière-plan.</p>}
