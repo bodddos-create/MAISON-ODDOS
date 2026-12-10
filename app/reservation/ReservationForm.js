@@ -200,7 +200,7 @@ export default function ReservationForm({ restaurant }) {
             </p>
             <p>
               Caroline se fera un plaisir de vous accompagner dans votre événement :{" "}
-              <a href="tel:+33698413725">06 98 41 37 25</a>.
+              <a href="tel:+33682443822">06 82 44 38 22</a>.
             </p>
           </div>
         </div>
