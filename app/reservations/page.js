@@ -847,7 +847,7 @@ export default function ReservationsAdmin() {
           ))}
           <div className="reservationFilters" aria-label="Service">
             {[["all", "Journée"], ["midi", "Midi"], ["soir", "Soir"]].map(([value, label]) => (
-              <button key={value} aria-pressed={servicePeriod === value} className={servicePeriod === value ? "active" : "secondary"} onClick={() => setServicePeriod(value)}>{label}</button>
+              <button key={value} data-service-period={value} aria-pressed={servicePeriod === value} className={servicePeriod === value ? "active" : "secondary"} onClick={() => setServicePeriod(value)}>{label}</button>
             ))}
           </div>
           <div className="grid">
