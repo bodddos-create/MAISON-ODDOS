@@ -823,7 +823,7 @@ export default function ReservationsAdmin() {
         <div className="reservationFilters">
           {(isManagement || item.reservation_type !== "privatisation") && item.status === "pending" && <button onClick={() => changeStatus(item.id, "confirmed")}>Confirmer</button>}
           {(isManagement || item.reservation_type !== "privatisation") && item.status === "confirmed" && <button className="secondary" onClick={() => changeStatus(item.id, "completed")}>Marquer terminée</button>}
-          <button className="secondary" onClick={() => { setFilter("all"); setView("reservations"); }}>Ouvrir le planning</button>
+          <button className="secondary" onClick={() => { setFilter("all"); setView("reservations"); }}>Voir toutes les réservations</button>
         </div>
       </div>
     </details>
@@ -837,12 +837,12 @@ export default function ReservationsAdmin() {
     <PilotageFrame
       current="reservations"
       title="Réservations"
-      subtitle="Planning, confirmations et paramètres des deux restaurants."
+      subtitle="Réservations, confirmations et paramètres des deux restaurants."
     >
       <section>
         <div className="reservationViewTabs">
           <button className={`reservationPrimaryTab ${view === "service" ? "active" : ""}`} aria-pressed={view === "service"} onClick={() => setView("service")}>Cahier de service</button>
-          <button className={`reservationPrimaryTab ${view === "reservations" ? "active" : ""}`} aria-pressed={view === "reservations"} onClick={() => setView("reservations")}>Planning</button>
+          <button className={`reservationPrimaryTab ${view === "reservations" ? "active" : ""}`} aria-pressed={view === "reservations"} onClick={() => setView("reservations")}>Toutes les réservations</button>
           {isManagement && <button className={`commercialTab ${view === "commercial" ? "active" : ""}`} onClick={() => setView("commercial")}>Saisie commerciale</button>}
           {isManagement && <button className={view === "settings" ? "active" : "secondary"} onClick={() => setView("settings")}>Horaires et fermetures</button>}
           {isManagement && <button className={view === "team" ? "active" : "secondary"} onClick={() => setView("team")}>Accès équipe</button>}
