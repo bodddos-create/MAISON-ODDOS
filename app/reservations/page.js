@@ -47,6 +47,47 @@ async function validateMenuPdf(file) {
   if (header !== "%PDF-") throw new Error("Sélectionnez un véritable fichier PDF.");
 }
 
+function ServiceCalendar({ selected, today, bookedDays, onSelect }) {
+  const [offset, setOffset] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [year, selectedMonth] = selected.split("-").map(Number);
+  const month = new Date(Date.UTC(year, selectedMonth - 1 + offset, 1));
+  const leading = (month.getUTCDay() + 6) % 7;
+  const length = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
+  const dayFormat = { timeZone: "UTC", dateStyle: "full" };
+  function choose(date) {
+    onSelect(date);
+    setOffset(0);
+    setOpen(false);
+  }
+  return <div className="reservationCalendar">
+    <div className="reservationCalendarControls">
+      <button type="button" className="secondary" aria-expanded={open} aria-controls="reservation-calendar" onClick={() => { setOpen(!open); setOffset(0); }}>Choisir une date</button>
+      {selected !== today && <button type="button" className="secondary" onClick={() => choose(today)}>Aujourd’hui</button>}
+    </div>
+    {open && <div id="reservation-calendar" className="reservationCalendarPanel">
+      <div className="reservationCalendarControls">
+        <button type="button" className="secondary" aria-label="Mois précédent" onClick={() => setOffset(offset - 1)}>‹</button>
+        <strong aria-live="polite">{month.toLocaleDateString("fr-FR", { timeZone: "UTC", month: "long", year: "numeric" })}</strong>
+        <button type="button" className="secondary" aria-label="Mois suivant" onClick={() => setOffset(offset + 1)}>›</button>
+      </div>
+      <div className="reservationCalendarDays">
+        {["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((day) => <span key={day} aria-hidden="true">{day}</span>)}
+        {Array.from({ length: leading }, (_, i) => <span key={`space-${i}`} />)}
+        {Array.from({ length }, (_, i) => {
+          const day = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), i + 1));
+          const date = day.toISOString().slice(0, 10);
+          const booked = bookedDays.has(date);
+          return <button type="button" key={date} aria-pressed={date === selected} aria-current={date === today ? "date" : undefined}
+            aria-label={`${day.toLocaleDateString("fr-FR", dayFormat)}${booked ? ", avec réservations" : ""}`}
+            onClick={() => choose(date)}>{i + 1}{booked && <span className="reservationCalendarDot" aria-hidden="true" />}</button>;
+        })}
+      </div>
+      <small><span className="reservationCalendarLegend" aria-hidden="true" /> Réservations enregistrées</small>
+    </div>}
+  </div>;
+}
+
 export default function ReservationsAdmin() {
   const [user, setUser] = useState(undefined);
   const [profile, setProfile] = useState(undefined);
@@ -747,6 +788,10 @@ export default function ReservationsAdmin() {
 
   const scopedEstablishments = isManagement ? establishments : establishments.filter((item) => item.id === profile.establishment_id);
   const serviceDate = chosenDate || today;
+  const bookedDays = new Set(restaurantReservations.filter((item) =>
+    (isManagement || item.establishment_id === profile.establishment_id) &&
+    ["pending", "confirmed", "completed"].includes(item.status),
+  ).map((item) => item.reservation_date));
   const bookRows = restaurantReservations.filter((item) => item.reservation_date === serviceDate &&
     (isManagement || item.establishment_id === profile.establishment_id) &&
     (servicePeriod === "all" || servicePeriod === (timeValue(item.reservation_time) < "17:00" ? "midi" : "soir")));
@@ -824,16 +869,8 @@ export default function ReservationsAdmin() {
         {view === "service" ? <div className="serviceBook">
           <div className="serviceBookHead">
             <div><h2>{serviceDate === today ? "Aujourd’hui" : "Réservations du jour"}</h2><p>{new Date(`${serviceDate}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p></div>
-            <div className="serviceBookDate">
-              <label htmlFor="service-date">Choisir une date</label>
-              <div>
-                <input id="service-date" type="date" value={serviceDate} onChange={(event) => {
-                  const value = event.target.value;
-                  setChosenDate(value === today ? "" : value);
-                }} />
-                {serviceDate !== today && <button className="secondary" onClick={() => setChosenDate("")}>Aujourd’hui</button>}
-              </div>
-            </div>
+            <ServiceCalendar selected={serviceDate} today={today} bookedDays={bookedDays}
+              onSelect={(date) => setChosenDate(date === today ? "" : date)} />
             <div className="reservationFilters" aria-label="Restaurant">
               {isManagement && [{ id: "all", name: "Les deux restaurants" }, ...scopedEstablishments].map((item) => (
                 <button key={item.id} aria-pressed={reservationEstablishment === item.id} className={reservationEstablishment === item.id ? "active" : "secondary"} onClick={() => setReservationEstablishment(item.id)}>{item.name}</button>
