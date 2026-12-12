@@ -47,7 +47,7 @@ async function validateMenuPdf(file) {
   if (header !== "%PDF-") throw new Error("Sélectionnez un véritable fichier PDF.");
 }
 
-function ServiceCalendar({ selected, today, bookedDays, onSelect }) {
+function ServiceCalendar({ selected, today, bookedDays, isClosed, onSelect }) {
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState(false);
   const [year, selectedMonth] = selected.split("-").map(Number);
@@ -78,12 +78,14 @@ function ServiceCalendar({ selected, today, bookedDays, onSelect }) {
           const day = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), i + 1));
           const date = day.toISOString().slice(0, 10);
           const booked = bookedDays.has(date);
-          return <button type="button" key={date} aria-pressed={date === selected} aria-current={date === today ? "date" : undefined}
-            aria-label={`${day.toLocaleDateString("fr-FR", dayFormat)}${booked ? ", avec réservations" : ""}`}
+          const closed = isClosed(date, day.getUTCDay());
+          return <button type="button" key={date} style={closed ? { background: "#ffe58a", color: "#302600" } : undefined} aria-pressed={date === selected} aria-current={date === today ? "date" : undefined}
+            aria-label={`${day.toLocaleDateString("fr-FR", dayFormat)}${closed ? ", fermé" : ""}${booked ? ", avec réservations" : ""}`}
             onClick={() => choose(date)}>{i + 1}{booked && <span className="reservationCalendarDot" aria-hidden="true" />}</button>;
         })}
       </div>
       <small><span className="reservationCalendarLegend" aria-hidden="true" /> Réservations enregistrées</small>
+      <small style={{display:"block"}}><span aria-hidden="true" style={{display:"inline-block",width:"1em",height:".8em",background:"#ffe58a",borderRadius:3}} /> Fermé sur la période choisie</small>
     </div>}
   </div>;
 }
@@ -788,6 +790,19 @@ export default function ReservationsAdmin() {
 
   const scopedEstablishments = isManagement ? establishments : establishments.filter((item) => item.id === profile.establishment_id);
   const serviceDate = chosenDate || today;
+  const calendarRestaurants = scopedEstablishments.filter(({ id }) =>
+    reservationEstablishment === "all" || reservationEstablishment === id);
+  const isCalendarClosed = (date, weekday) => calendarRestaurants.length > 0 &&
+    calendarRestaurants.every(({ id }) => {
+      const schedule = services.filter(row => row.establishment_id === id);
+      const closures = exceptions.filter(row => row.establishment_id === id &&
+        row.exception_date === date && row.is_closed);
+      return ["midi", "soir"].every((period, index) =>
+        (servicePeriod !== "all" && servicePeriod !== period) ||
+        closures.some(row => !row.service_scope || row.service_scope === "all" || row.service_scope === period) ||
+        (schedule.length > 0 && !schedule.some(row => Number(row.weekday) === weekday &&
+          row.label === serviceLabels[index] && row.active)));
+    });
   const bookedDays = new Set(restaurantReservations.filter((item) =>
     (isManagement || item.establishment_id === profile.establishment_id) &&
     ["pending", "confirmed", "completed"].includes(item.status),
@@ -870,7 +885,7 @@ export default function ReservationsAdmin() {
         {view === "service" ? <div className="serviceBook">
           <div className="serviceBookHead">
             <div><h2>{serviceDate === today ? "Aujourd’hui" : "Réservations du jour"}</h2><p>{new Date(`${serviceDate}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p></div>
-            <ServiceCalendar selected={serviceDate} today={today} bookedDays={bookedDays}
+            <ServiceCalendar selected={serviceDate} today={today} bookedDays={bookedDays} isClosed={isCalendarClosed}
               onSelect={(date) => setChosenDate(date === today ? "" : date)} />
             <div className="reservationFilters" aria-label="Restaurant">
               {isManagement && [{ id: "all", name: "Les deux restaurants" }, ...scopedEstablishments].map((item) => (
