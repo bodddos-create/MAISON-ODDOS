@@ -61,3 +61,5 @@
 .reservationCalendarDot, .reservationCalendarLegend { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #c72432; }
 .reservationCalendarDot { position: absolute; bottom: 4px; left: calc(50% - 3.5px); }
 @media (max-width: 760px) { .reservationCalendarPanel { position: static; margin-top: .4rem; } }
+
+.reservationList > .reservationCard:nth-child(even) { background: #edf0f2; }
