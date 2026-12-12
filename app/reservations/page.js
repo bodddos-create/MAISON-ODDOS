@@ -808,8 +808,9 @@ export default function ReservationsAdmin() {
     if (!slots.has(time)) slots.set(time, []);
     slots.get(time).push(item);
   }
+  let serviceRowIndex = 0;
   const renderServiceRow = (item) => (
-    <details className="serviceBookRow" key={item.id}>
+    <details className="serviceBookRow" style={serviceRowIndex++ % 2 ? { backgroundColor: "#edf0f2" } : undefined} key={item.id}>
       <summary>
         <span><strong>{item.customer_name} · {item.party_size} pers.</strong>
           <small>{names[item.establishment_id] || "Restaurant"}{item.reservation_type === "privatisation" ? " · Privatisation" : ""}</small>
