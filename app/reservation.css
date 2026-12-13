@@ -63,3 +63,17 @@
 @media (max-width: 760px) { .reservationCalendarPanel { position: static; margin-top: .4rem; } }
 
 .reservationList > .reservationCard:nth-child(even) { background: #edf0f2; }
+
+.reservationViewTabs .reservationPrimaryTab + .reservationPrimaryTab {
+  background: #225d9f; border-color: #225d9f;
+}
+.reservationViewTabs .reservationPrimaryTab + .reservationPrimaryTab:is(:hover,.active) {
+  background: #194879; border-color: #194879;
+}
+@media (max-width: 760px) {
+  .reservationViewTabs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+  .reservationViewTabs > button {
+    min-width: 0; min-height: 48px; padding: 10px 5px;
+    font-size: 14px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere;
+  }
+}
