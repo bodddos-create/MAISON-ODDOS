@@ -198,10 +198,6 @@ export default function ReservationForm({ restaurant }) {
               Vous préparez un repas de groupe, une réception ou un événement professionnel ?
               Nous vous accueillons à {restaurant.city}.
             </p>
-            <p>
-              Caroline se fera un plaisir de vous accompagner dans votre événement :{" "}
-              <a href="tel:+33682443822">06 82 44 38 22</a>.
-            </p>
           </div>
         </div>
         <div className="bookingFormCard">
