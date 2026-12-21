@@ -93,6 +93,14 @@ function ServiceCalendar({ selected, today, bookedDays, isClosed, onSelect }) {
 export default function ReservationsAdmin() {
   const [user, setUser] = useState(undefined);
   const [profile, setProfile] = useState(undefined);
+  const [mailId, setMailId] = useState("");
+  const [mailBusy, setMailBusy] = useState(false);
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("confirmer");
+    const id = requested || sessionStorage.getItem("reservationFromMail");
+    sessionStorage.removeItem("reservationFromMail");
+    if (id && /^[a-f0-9-]{36}$/i.test(id)) setMailId(id);
+  }, []);
   const [reservations, setReservations] = useState([]);
   const [establishments, setEstablishments] = useState([]);
   const [services, setServices] = useState([]);
@@ -596,7 +604,7 @@ export default function ReservationsAdmin() {
     window.location.replace("/equipe");
   }
 
-  async function changeStatus(id, status) {
+  async function changeStatus(id, status, pendingOnly = false) {
     setMessage("");
     const { data: { session } } = await sb.auth.getSession();
     if (!session?.access_token) return setMessage("Votre session a expiré. Reconnectez-vous.");
@@ -607,7 +615,7 @@ export default function ReservationsAdmin() {
           Authorization: `Bearer ${session.access_token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ id, status }),
+        body: JSON.stringify({ id, status, pendingOnly }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error);
@@ -785,7 +793,7 @@ export default function ReservationsAdmin() {
   }
 
   if (user === undefined || profile === undefined || (user && profile && loading)) return <main><section><p>Chargement des réservations…</p></section></main>;
-  if (!user) return <main><section><h2>Accès protégé</h2><p>Connectez-vous à l’espace équipe Maison Oddos.</p><a href="/equipe"><button>Se connecter</button></a></section></main>;
+  if (!user) return <main><section><h2>Accès protégé</h2><p>Connectez-vous à l’espace équipe Maison Oddos.</p><a href="/equipe" onClick={() => { if (mailId) sessionStorage.setItem("reservationFromMail", mailId); }}><button>Se connecter</button></a></section></main>;
   if (!isManagement && !isReservationStaff) return <main><section><h2>Accès refusé</h2><p>Ce compte n’est pas autorisé à gérer les réservations.</p><button onClick={logout}>Déconnexion</button></section></main>;
 
   const scopedEstablishments = isManagement ? establishments : establishments.filter((item) => item.id === profile.establishment_id);
@@ -849,12 +857,32 @@ export default function ReservationsAdmin() {
   const confirmedCount = restaurantReservations.filter((item) => item.status === "confirmed" && item.reservation_date >= today).length;
   const upcomingCovers = restaurantReservations.filter((item) => item.status === "confirmed" && item.reservation_date >= today).reduce((sum, item) => sum + Number(item.party_size || 0), 0);
 
+  const mailBooking = reservations.find((item) => item.id === mailId && item.source === "online");
   return (
     <PilotageFrame
       current="reservations"
       title="Réservations"
       subtitle="Réservations, confirmations et paramètres des deux restaurants."
     >
+      {mailId && <section aria-label="Demande reçue par e-mail">
+        {mailBooking ? <>
+          <h2>{names[mailBooking.establishment_id]} · {statusLabels[mailBooking.status]}</h2>
+          <p><strong>{mailBooking.customer_name} · {mailBooking.party_size} pers.</strong><br />
+          {mailBooking.reservation_date.split("-").reverse().join("/")} à {mailBooking.reservation_time.slice(0, 5)}</p>
+          {mailBooking.notes && <p>{mailBooking.notes}</p>}
+          {mailBooking.status === "pending" && mailBooking.reservation_date >= today &&
+            <button disabled={mailBusy} onClick={async () => {
+              setMailBusy(true);
+              try { await changeStatus(mailBooking.id, "confirmed", true); }
+              finally { setMailBusy(false); }
+            }}>{mailBusy ? "Confirmation en cours…" : "Confirmer la réservation"}</button>}
+        </> : <p>Cette réservation est introuvable ou inaccessible avec ce compte.</p>}
+        {message && <p role="status">{message}</p>}
+        <button className="secondary" disabled={mailBusy} onClick={() => {
+          setMailId("");
+          window.history.replaceState(null, "", "/reservations");
+        }}>Fermer</button>
+      </section>}
       <section>
         <div className="reservationViewTabs">
           <button className={`reservationPrimaryTab ${view === "service" ? "active" : ""}`} aria-pressed={view === "service"} onClick={() => setView("service")}>Cahier de service</button>
