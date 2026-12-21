@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { restaurants } from "../../../lib/group-enquiries.mjs";
 import crypto from "node:crypto";
 
 export const runtime = "nodejs";
@@ -143,6 +144,59 @@ async function refreshConfirmationStatus(config, reservation) {
   };
   await updateEmailTracking(config, reservation.id, tracking);
   return { status, tracking, lastEvent: provider.last_event || null };
+}
+
+async function notifyRestaurant(config, booking) {
+  const restaurant = Object.values(restaurants).find(
+    (entry) => entry.establishmentId === booking.establishment_id,
+  );
+  if (!restaurant || !config.resendKey) {
+    console.error("Restaurant alert configuration missing", booking.id);
+    return;
+  }
+  const date = booking.reservation_date.split("-").reverse().join("/");
+  const time = booking.reservation_time.slice(0, 5);
+  const text = [
+    "Nouvelle demande à confirmer — " + restaurant.name,
+    date + " à " + time + " · " + booking.party_size + " personne(s)",
+    "Nom : " + booking.customer_name,
+    "Téléphone : " + booking.phone,
+    booking.email && "E-mail : " + booking.email,
+    booking.notes && "Commentaire du client : " + booking.notes,
+  ].filter(Boolean).join("\n");
+  const escaped = text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\n", "<br>");
+  const link = "https://pilotage.oddos.eu/reservations";
+  const payload = JSON.stringify({
+    from: process.env.RESERVATION_FROM || "Réservations Maison Oddos <factures@reception.oddos.eu>",
+    to: [restaurant.email],
+    subject: "Nouvelle réservation — " + restaurant.name + " · " + date + " à " + time + " · " + booking.party_size + " pers.",
+    text: text + "\n\nConsulter les réservations : " + link,
+    html: '<div style="font:16px/1.6 Arial;color:#252b21">' + escaped +
+      '<p><a style="display:inline-block;background:#252b21;color:white;padding:12px 18px;border-radius:6px" href="' +
+      link + '">Consulter les réservations</a></p></div>',
+  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + config.resendKey,
+          "Content-Type": "application/json",
+          "Idempotency-Key": "reservation-staff-" + booking.id,
+        },
+        body: payload,
+        signal: AbortSignal.timeout(3500),
+      });
+      if (response.ok) return;
+      if (attempt || (response.status < 500 && response.status !== 429)) {
+        console.error("Restaurant alert rejected", booking.id, response.status);
+        return;
+      }
+    } catch {
+      if (attempt) console.error("Restaurant alert unavailable", booking.id);
+    }
+    if (!attempt) await new Promise((resolve) => setTimeout(resolve, 1100));
+  }
 }
 
 async function sendAcknowledgement(config, reservation, restaurantName) {
@@ -474,7 +528,10 @@ export async function POST(request) {
       }),
     });
     const reservation = rows?.[0];
-    const acknowledgement = await sendAcknowledgement(config, reservation, establishment.name);
+    const [acknowledgement] = await Promise.all([
+      sendAcknowledgement(config, reservation, establishment.name),
+      notifyRestaurant(config, reservation).catch(() => console.error("Restaurant alert failed", reservation.id)),
+    ]);
     return NextResponse.json({
       ok: true,
       email_sent: acknowledgement.sent,
