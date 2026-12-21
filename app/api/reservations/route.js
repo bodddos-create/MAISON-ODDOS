@@ -422,8 +422,8 @@ export async function POST(request) {
     const reservationTime = String(body.reservation_time || "").slice(0, 5);
     const partySize = Math.round(Number(body.party_size));
     const customerName = String(body.customer_name || "").trim().slice(0, 120);
-    const phone = String(body.phone || "").trim().slice(0, 30);
-    const email = String(body.email || "").trim().toLowerCase().slice(0, 160);
+    const phone = String(body.phone || "").trim();
+    const email = String(body.email || "").trim().toLowerCase();
     const notes = String(body.notes || "").trim().slice(0, 800);
 
     if (
@@ -434,8 +434,8 @@ export async function POST(request) {
       partySize < 1 ||
       partySize > 50 ||
       customerName.length < 2 ||
-      phone.length < 8 ||
-      (email && !emailPattern.test(email))
+      phone.length > 30 || !/^\+?[\d\s()./-]+$/.test(phone) || !/^\d{8,15}$/.test(phone.replace(/\D/g, "")) ||
+      email.length > 160 || !emailPattern.test(email)
     ) {
       return NextResponse.json(
         { error: "Vérifiez les informations de la réservation." },
@@ -520,7 +520,7 @@ export async function POST(request) {
         party_size: partySize,
         customer_name: customerName,
         phone,
-        email: email || null,
+        email,
         notes: notes || null,
         status: "pending",
         source: "online",
@@ -541,6 +541,9 @@ export async function POST(request) {
       restaurant: establishment.name,
     });
   } catch (error) {
+    if (error.message?.includes("ONLINE_BOOKING_UNAVAILABLE")) {
+      return NextResponse.json({ error: "Réservation en ligne indisponible. Merci de contacter directement le restaurant." }, { status: 403 });
+    }
     console.error("reservation POST", error);
     return NextResponse.json(
       { error: "Impossible d’enregistrer la demande pour le moment." },
