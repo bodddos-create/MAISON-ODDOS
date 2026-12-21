@@ -366,8 +366,8 @@ export default function ReservationsAdmin() {
     if (!item.email?.trim() || item.reservation_type !== "standard") return null;
     const blocked = blocks.some((b) => b.establishment_id === item.establishment_id && b.email === item.email.trim().toLowerCase());
     if (!blocked && (item.status !== "no_show" || item.reservation_date > today)) return null;
-    return <button type="button" disabled={blocking} className={blocked ? "secondary" : "dangerButton"} onClick={() => toggleBlock(item, blocked)}>
-      {blocked ? "Débloquer cette adresse" : "Bannir cette adresse e-mail"}
+    return <button type="button" disabled={blocking} className={blocked ? "secondary" : "banClientButton"} onClick={() => toggleBlock(item, blocked)}>
+      {blocked ? "Débloquer cette adresse" : "Bannir ce client"}
     </button>;
   }
   const visible = restaurantReservations.filter((reservation) => {

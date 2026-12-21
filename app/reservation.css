@@ -77,3 +77,18 @@
     font-size: 14px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere;
   }
 }
+
+/* Action de bannissement : rouge plein, distinct des autres actions sensibles. */
+button.banClientButton {
+  background: #b5292e;
+  color: #fff;
+  border: 1px solid #b5292e;
+  font-weight: 800;
+  min-height: 44px;
+}
+button.banClientButton:not(:disabled):hover {
+  background: #851e23;
+  border-color: #851e23;
+}
+button.banClientButton:focus-visible { outline: 3px solid #b5292e; outline-offset: 3px; }
+button.banClientButton:disabled { opacity: .65; cursor: not-allowed; }
