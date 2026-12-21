@@ -165,15 +165,15 @@ async function notifyRestaurant(config, booking) {
     booking.notes && "Commentaire du client : " + booking.notes,
   ].filter(Boolean).join("\n");
   const escaped = text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\n", "<br>");
-  const link = "https://pilotage.oddos.eu/reservations";
+  const link = "https://pilotage.oddos.eu/reservations?confirmer=" + encodeURIComponent(booking.id);
   const payload = JSON.stringify({
     from: process.env.RESERVATION_FROM || "Réservations Maison Oddos <factures@reception.oddos.eu>",
     to: [restaurant.email],
     subject: "Nouvelle réservation — " + restaurant.name + " · " + date + " à " + time + " · " + booking.party_size + " pers.",
-    text: text + "\n\nConsulter les réservations : " + link,
+    text: text + "\n\nConfirmer la réservation : " + link,
     html: '<div style="font:16px/1.6 Arial;color:#252b21">' + escaped +
       '<p><a style="display:inline-block;background:#252b21;color:white;padding:12px 18px;border-radius:6px" href="' +
-      link + '">Consulter les réservations</a></p></div>',
+      link + '">Confirmer la réservation</a></p></div>',
   });
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -564,6 +564,7 @@ export async function PATCH(request) {
     const id = String(body.id || "");
     const status = String(body.status || "");
     const action = String(body.action || "");
+    const pendingOnly = body.pendingOnly === true && status === "confirmed";
     const resendOnly = action === "resend_confirmation";
     const refreshOnly = action === "refresh_confirmation_status";
     const actionOnly = resendOnly || refreshOnly;
@@ -617,7 +618,7 @@ export async function PATCH(request) {
       const updatedRows = await userSupabaseRequest(
         config,
         token,
-        `reservations?id=eq.${encodeURIComponent(id)}`,
+        `reservations?id=eq.${encodeURIComponent(id)}${pendingOnly ? "&status=eq.pending&reservation_date=gte." + parisToday() : ""}`,
         {
           method: "PATCH",
           headers: { Prefer: "return=representation" },
@@ -628,6 +629,9 @@ export async function PATCH(request) {
         },
       );
       reservation = updatedRows?.[0];
+      if (!reservation && pendingOnly) {
+        return NextResponse.json({ error: "Cette demande a déjà été traitée ou a expiré. Actualisez la page." }, { status: 409 });
+      }
       if (!reservation) {
         return NextResponse.json({ error: "Mise à jour refusée." }, { status: 403 });
       }
