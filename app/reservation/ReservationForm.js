@@ -136,6 +136,9 @@ export default function ReservationForm({ restaurant }) {
   async function submit(event) {
     event.preventDefault();
     if (!onlineOpen || !slots.length || sending) return;
+    const phone = form.phone.trim();
+    if (!/^\+?[\d\s()./-]+$/.test(phone) || !/^\d{8,15}$/.test(phone.replace(/\D/g, ""))) return setError("Merci de saisir un numéro de téléphone valide (8 à 15 chiffres).");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return setError("Merci de saisir une adresse e-mail valide.");
     setSending(true);
     setError("");
     try {
@@ -227,12 +230,12 @@ export default function ReservationForm({ restaurant }) {
                 <input required autoComplete="name" value={form.customer_name} onChange={(event) => setForm({ ...form, customer_name: event.target.value })} />
               </label>
               <label>
-                Téléphone
-                <input required type="tel" autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+                Téléphone (obligatoire)
+                <input required maxLength={30} type="tel" autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
               </label>
               <label className="bookingWide">
-                Adresse e-mail
-                <input type="email" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
+                Adresse e-mail (obligatoire)
+                <input required maxLength={160} type="email" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
               </label>
               <label className="bookingWide">
                 Demande particulière <small>Facultatif</small>
