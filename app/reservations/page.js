@@ -101,6 +101,8 @@ export default function ReservationsAdmin() {
     sessionStorage.removeItem("reservationFromMail");
     if (id && /^[a-f0-9-]{36}$/i.test(id)) setMailId(id);
   }, []);
+  const [blocks, setBlocks] = useState([]);
+  const [blocking, setBlocking] = useState(false);
   const [reservations, setReservations] = useState([]);
   const [establishments, setEstablishments] = useState([]);
   const [services, setServices] = useState([]);
@@ -180,6 +182,7 @@ export default function ReservationsAdmin() {
       sb.from("reservation_services").select("*").order("weekday").order("start_time"),
       sb.from("reservation_settings").select("*"),
       sb.from("reservation_exceptions").select("*").order("exception_date"),
+      sb.from("reservation_email_blocks").select("establishment_id,email"),
     ]);
     const firstError = results.find((result) => result.error)?.error;
     if (firstError) setMessage(`Erreur : ${firstError.message}`);
@@ -189,6 +192,7 @@ export default function ReservationsAdmin() {
     setServices(results[2].data || []);
     setSettings(results[3].data || []);
     setExceptions(results[4].data || []);
+    setBlocks(results[5].data || []);
     setSelectedEstablishment((current) => current || results[1].data?.[0]?.id || "");
     setCommercial((current) => ({
       ...current, establishment_id: current.establishment_id || results[1].data?.[0]?.id || "",
@@ -337,7 +341,37 @@ export default function ReservationsAdmin() {
     reservationEstablishment === "all" ||
     reservation.establishment_id === reservationEstablishment
   ));
+  async function toggleBlock(item, remove) {
+    const email = item.email.trim().toLowerCase();
+    const establishment_id = item.establishment_id;
+    const label = names[establishment_id];
+    if (!window.confirm(remove ? "Autoriser à nouveau " + email + " à réserver chez " + label + " ?" :
+      "Bannir " + email + " pour les prochaines réservations en ligne chez " + label + " ? Les réservations existantes seront conservées.")) return;
+    setBlocking(true);
+    try {
+      const table = sb.from("reservation_email_blocks");
+      const { error } = remove ? await table.delete().eq("establishment_id", establishment_id).eq("email", email)
+        : await table.insert({ establishment_id, email });
+      if (error && error.code !== "23505") throw error;
+      setBlocks((list) => {
+        const others = list.filter((b) => b.establishment_id !== establishment_id || b.email !== email);
+        return remove ? others : [...others, { establishment_id, email }];
+      });
+      setMessage(remove ? "Adresse débloquée." : "Adresse bannie pour " + label + ".");
+    } catch {
+      window.alert("Modification impossible. Actualisez la page et vérifiez le statut de la réservation.");
+    } finally { setBlocking(false); }
+  }
+  function blockButton(item) {
+    if (!item.email?.trim() || item.reservation_type !== "standard") return null;
+    const blocked = blocks.some((b) => b.establishment_id === item.establishment_id && b.email === item.email.trim().toLowerCase());
+    if (!blocked && (item.status !== "no_show" || item.reservation_date > today)) return null;
+    return <button type="button" disabled={blocking} className={blocked ? "secondary" : "dangerButton"} onClick={() => toggleBlock(item, blocked)}>
+      {blocked ? "Débloquer cette adresse" : "Bannir cette adresse e-mail"}
+    </button>;
+  }
   const visible = restaurantReservations.filter((reservation) => {
+    if (filter === "absent") return reservation.status === "no_show";
     if (reservation.reservation_date < today) return false;
     if (filter === "pending") return reservation.status === "pending";
     if (filter === "upcoming") return reservation.status !== "cancelled";
@@ -847,6 +881,9 @@ export default function ReservationsAdmin() {
         <div className="reservationFilters">
           {(isManagement || item.reservation_type !== "privatisation") && item.status === "pending" && <button onClick={() => changeStatus(item.id, "confirmed")}>Confirmer</button>}
           {(isManagement || item.reservation_type !== "privatisation") && item.status === "confirmed" && <button className="secondary" onClick={() => changeStatus(item.id, "completed")}>Marquer terminée</button>}
+          {item.status === "confirmed" && item.reservation_type === "standard" && item.reservation_date <= today &&
+            <button className="secondary" onClick={() => changeStatus(item.id, "no_show")}>Marquer absent</button>}
+          {blockButton(item)}
           <button className="secondary" onClick={() => { setFilter("all"); setView("reservations"); }}>Voir toutes les réservations</button>
         </div>
       </div>
@@ -961,13 +998,13 @@ export default function ReservationsAdmin() {
             {isManagement && <button className="secondary" onClick={exportCustomerEmails}>Exporter les e-mails clients</button>}
           </div>
           <div className="reservationFilters">
-            {[["upcoming", "À venir"], ["pending", "À confirmer"], ["all", "Toutes à venir"]].map(([value, label]) => <button key={value} className={filter === value ? "active" : "secondary"} onClick={() => setFilter(value)}>{label}</button>)}
+            {[["upcoming", "À venir"], ["pending", "À confirmer"], ["all", "Toutes à venir"], ["absent", "Absents"], ["blocks", "Adresses bannies"]].map(([value, label]) => <button key={value} className={filter === value ? "active" : "secondary"} onClick={() => setFilter(value)}>{label}</button>)}
           </div>
-          {!visible.length ? <div className="formCard"><p>Aucune réservation dans cette vue.</p></div> : <div className="reservationList">
+          {filter === "blocks" ? <div className="reservationList">{!blocks.some(b => reservationEstablishment === "all" || b.establishment_id === reservationEstablishment) && <p>Aucune adresse bannie.</p>}{blocks.filter(b => reservationEstablishment === "all" || b.establishment_id === reservationEstablishment).map(b => <div className="formCard" key={b.establishment_id + b.email}><strong>{names[b.establishment_id]}</strong><p style={{overflowWrap:"anywhere"}}>{b.email}</p><button disabled={blocking} onClick={() => toggleBlock(b, true)}>Débloquer cette adresse</button></div>)}</div> : !visible.length ? <div className="formCard"><p>Aucune réservation dans cette vue.</p></div> : <div className="reservationList">
             {visible.map((reservation) => <article className="reservationCard" key={reservation.id}>
               <div className="reservationDate"><strong>{new Date(`${reservation.reservation_date}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}</strong><span>{timeValue(reservation.reservation_time)}</span></div>
               <div className="reservationIdentity"><span className={`status status-${reservation.status}`}>{statusLabels[reservation.status]}</span>{reservation.reservation_type === "privatisation" && <span className="privateBadge">Privatisation · {timeValue(reservation.reservation_time) < "17:00" ? "midi" : "soir"}</span>}<h3>{reservation.customer_name} · {reservation.party_size} pers.</h3><p><b>{names[reservation.establishment_id] || "Restaurant"}</b></p><p>{reservation.phone}{reservation.email ? ` · ${reservation.email}` : ""}</p>{reservation.email && reservation.reservation_type !== "privatisation" && <div className="reservationEmailTracking"><p><b>Demande reçue :</b> {emailStatusLabel(reservation.acknowledgement_email_status)}</p>{reservation.status === "confirmed" && <p><b>Confirmation :</b> {emailStatusLabel(reservation.confirmation_email_status)}{reservation.confirmation_email_attempts ? ` · ${reservation.confirmation_email_attempts} tentative${reservation.confirmation_email_attempts > 1 ? "s" : ""}` : ""}</p>}{reservation.confirmation_email_status === "failed" && reservation.confirmation_email_error && <small>Erreur : {reservation.confirmation_email_error}</small>}</div>}{reservation.notes && <p className="reservationNote">{reservation.notes}</p>}{isManagement && (editingNote?.id === reservation.id ? <form className="annotationForm" onSubmit={saveAnnotation}><label>Annotation<textarea maxLength="2000" rows="3" value={editingNote.notes} onChange={(event) => setEditingNote({ ...editingNote, notes: event.target.value })} /></label><div><button disabled={saving}>Enregistrer</button><button type="button" className="secondary" onClick={() => setEditingNote(null)}>Annuler</button></div></form> : <button className="annotationButton" onClick={() => setEditingNote({ id: reservation.id, notes: reservation.notes || "" })}>{reservation.notes ? "Modifier l’annotation" : "Ajouter une annotation"}</button>)}{isManagement && <div className="saleDetails">{reservation.menu_label && <span className="menuLabel">{reservation.menu_label}</span>}<b>{reservation.sold_amount !== null && reservation.sold_amount !== undefined ? `${euro(reservation.sold_amount)} TTC` : "Montant non renseigné"}</b>{reservation.menu_pdf_path && <button className="secondary" onClick={() => openMenuPdf(reservation.menu_pdf_path)}>Ouvrir le menu PDF ↗</button>}{editingSale?.id === reservation.id ? <form className="saleEditForm" onSubmit={saveSale}><label>Type de menu vendu<input maxLength="160" placeholder="Ex. Menu à 39 €" value={editingSale.menu_label} onChange={(event) => setEditingSale({ ...editingSale, menu_label: event.target.value })} /></label><label>Montant vendu TTC (€)<input type="number" min="0" max="9999999999.99" step="0.01" value={editingSale.sold_amount} onChange={(event) => setEditingSale({ ...editingSale, sold_amount: event.target.value })} /></label><label>Menu vendu en PDF <small>10 Mo maximum</small><input type="file" accept="application/pdf,.pdf" onChange={(event) => setEditingSale({ ...editingSale, file: event.target.files?.[0] || null })} /></label><div><button disabled={saving}>{saving ? "Enregistrement…" : "Enregistrer"}</button><button type="button" className="secondary" onClick={() => setEditingSale(null)}>Annuler</button></div></form> : <button className="annotationButton" onClick={() => setEditingSale({ id: reservation.id, sold_amount: reservation.sold_amount === null || reservation.sold_amount === undefined ? "" : String(reservation.sold_amount), menu_label: reservation.menu_label || "", file: null })}>Modifier montant / PDF</button>}</div>}</div>
-              <div className="reservationActions">{(isManagement || reservation.reservation_type !== "privatisation") && <><button disabled={reservation.reservation_type === "privatisation" && reservation.status === "cancelled"} onClick={() => changeStatus(reservation.id, "confirmed")}>Confirmer</button><select value={reservation.status} disabled={reservation.reservation_type === "privatisation" && reservation.status === "cancelled"} onChange={(event) => changeStatus(reservation.id, event.target.value)}>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></>}{isManagement && <button className="dangerButton" onClick={() => deleteReservation(reservation)}>Supprimer</button>}</div>
+              <div className="reservationActions">{blockButton(reservation)}{(isManagement || reservation.reservation_type !== "privatisation") && <><button disabled={reservation.reservation_type === "privatisation" && reservation.status === "cancelled"} onClick={() => changeStatus(reservation.id, "confirmed")}>Confirmer</button><select value={reservation.status} disabled={reservation.reservation_type === "privatisation" && reservation.status === "cancelled"} onChange={(event) => changeStatus(reservation.id, event.target.value)}>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></>}{isManagement && <button className="dangerButton" onClick={() => deleteReservation(reservation)}>Supprimer</button>}</div>
             </article>)}
           </div>}
         </> : view === "commercial" && isManagement ? <div className="settingsLayout">
