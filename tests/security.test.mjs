@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {inspectMessage} from "../lib/security-mail.mjs";
-import {auditDomain,configuredDomains,verifyDirection} from "../lib/security-server.mjs";
+import {auditDomain,auditMx,configuredDomains,verifyDirection} from "../lib/security-server.mjs";
 test("signaux de fraude bancaire",()=>assert.equal(inspectMessage("URGENT nouveau RIB").length,2));
 test("message ordinaire",()=>assert.deepEqual(inspectMessage("Bonjour, merci pour votre réservation"),[]));
 test("liens et codes",()=>assert.equal(inspectMessage("code de sécurité https://example.com").length,2));
@@ -14,3 +14,8 @@ const response=x=>({ok:true,json:async()=>x});
 test("refus sans jeton",async()=>assert.equal(await verifyDirection("",config,()=>{throw Error("unexpected")}),null));
 test("refus d'un compte équipe",async()=>assert.equal(await verifyDirection("token",config,async url=>response(url.includes("/auth/")?{id:"user"}:[{role:"reservation_staff"}])),null));
 test("direction et MFA enregistrée",async()=>assert.deepEqual(await verifyDirection("token",config,async url=>response(url.includes("/auth/")?{id:"user",factors:[{status:"verified"}]}:[{role:"direction"}])),{mfa:true}));
+
+test("inventaire par défaut des domaines Maison Oddos",()=>{const domains=configuredDomains();for(const d of ["maisonoddos.fr","lamaisonduparc-salles.fr","villavalleyre.fr","oddos.eu","reception.oddos.eu"])assert.ok(domains.includes(d));});
+test("MX présents, dédoublonnés et normalisés",async()=>assert.deepEqual(await auditMx("example.com",async()=>[{exchange:"MX.EXAMPLE.COM."},{exchange:"mx.example.com"}]),{state:"present",exchanges:["mx.example.com"]}));
+test("MX nul : réception explicitement indisponible",async()=>assert.deepEqual(await auditMx("example.com",async()=>[{exchange:"."}]),{state:"null_mx",exchanges:[]}));
+test("MX panne DNS distincte d'absence",async()=>assert.equal((await auditMx("example.com",async()=>{throw Object.assign(new Error(),{code:"ETIMEOUT"})})).state,"unknown"));
