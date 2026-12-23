@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {localSignals,registryKey,isBrowserId} from "../../lib/security-device.mjs";
+import WindowsAgent from "./WindowsAgent";
 
 const Badge=({state,children})=><span className={"securityBadge "+state}>{children}</span>;
 const Row=({label,state,children})=><div className="deviceCheck"><span>{label}</span><Badge state={state}>{children}</Badge></div>;
@@ -68,16 +69,17 @@ export default function DeviceSecurity({sb}){
   }
   return <section className="securityPanel devicePanel">
     <div className="deviceHeader"><div><h2>Sécurité de mon appareil</h2><p>Oddos Device Security · Diagnostic indicatif</p></div><Badge state="unknown">Intégrité non vérifiée</Badge></div>
-    <p>Les signaux du navigateur ne prouvent pas qu’un appareil est sain. Aucun fichier, historique, position ou inventaire de logiciels n’est collecté.</p>
+    <p>Les signaux du navigateur ne prouvent pas qu’un appareil est sain. Aucun historique, position ou inventaire de logiciels n’est collecté. Vous pouvez importer volontairement le rapport local Windows.</p>
     {signals&&<div className="deviceGrid"><div>
       <h3>{signals.type} · {signals.os}</h3><p>Navigateur : {signals.browser} (détection indicative)</p>
       <Row label="Connexion HTTPS" state={signals.secure?"present":"missing"}>{signals.secure?"Contexte sécurisé":"Non sécurisé"}</Row>
       <Row label="Fonctions cryptographiques" state={signals.crypto?"present":"unknown"}>{signals.crypto?"Disponibles":"Non vérifiées"}</Row>
       <Row label="Double authentification de la session" state={aal==="aal2"?"present":"unknown"}>{aal==="aal2"?"Vérifiée (AAL2)":aal==="aal1"?"Non vérifiée (AAL1)":"Non déterminée"}</Row>
       <Row label="Navigateur inscrit au registre" state={known?"present":"unknown"}>{!loaded?"Non vérifié":known?"Enregistré":"Non enregistré"}</Row>
-    </div><div><h3>Contrôles avancés</h3>
+    </div><div><h3>Contrôles non vérifiables par le navigateur</h3>
       {["Virus et logiciels malveillants","Antivirus et pare-feu","Mises à jour du système","Intégrité et chiffrement"].map(x=><Row key={x} label={x} state="unknown">Agent local requis</Row>)}
     </div></div>}
+    <WindowsAgent os={signals?.os}/>
     <div className="deviceRegistry"><h3>Mes navigateurs enregistrés</h3>
     <p>Registre informatif, limité à votre compte direction. Chaque navigateur doit être inscrit séparément. Effacer ses données locales le rend méconnaissable ; ce registre n’accorde ni ne bloque aucun accès.</p>
     {busy&&<p role="status">Vérification en cours…</p>}
