@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import PilotageFrame from "../PilotageFrame";
+import DeviceSecurity from "./DeviceSecurity";
 import { inspectMessage } from "../../lib/security-mail.mjs";
 import "./security.css";
 
@@ -47,6 +48,7 @@ export default function SecurityPage(){
           <section className="securityPanel"><h2>Messageries</h2><Badge state="unknown">Non connectées</Badge><p>Les journaux, quarantaines et alertes automatiques nécessitent la connexion des hébergeurs e-mail.</p></section>
           <section className="securityPanel"><h2>Surveillance continue</h2><Badge state="unknown">À configurer</Badge><p>Les vérifications DNS sont réalisées à la demande. Aucun blocage automatique n’est activé.</p></section>
         </div>
+        <DeviceSecurity sb={sb}/>
         <section className="securityPanel"><h2>Authentification des domaines e-mail</h2><p>Contrôle public DNS : les serveurs MX indiquent la destination du courrier entrant, pas les connexions aux boîtes. La présence d’un enregistrement ne garantit pas sa validité ni la protection effective des messages. Une politique de domaine parent peut s’appliquer aux sous-domaines.</p>
           <div className="securityTableWrap"><table className="securityTable"><thead><tr><th>Domaine</th><th>Réception (MX)</th><th>SPF</th><th>DMARC</th><th>DKIM</th></tr></thead><tbody>{report.domains.map(d=><tr key={d.domain}><th>{d.domain}<small>{new Date(d.checkedAt).toLocaleString("fr-FR")}</small></th><td>{d.mx?<><Badge state={d.mx.state}/>{d.mx.exchanges.map(x=><small key={x}>{x}</small>)}</>:<Badge state="unknown"/>}</td><td><Badge state={d.spf}/></td><td><Badge state={d.dmarc}/><small>{d.policy==="none"?"Observation uniquement":d.policy==="reject"?"Rejet demandé":d.policy==="quarantine"?"Quarantaine demandée":"Politique non déterminée"}</small></td><td>{d.dkim.length?d.dkim.map(k=><div key={k.selector}>{k.selector} <Badge state={k.status}/></div>):<Badge state="unknown">Sélecteurs à configurer</Badge>}</td></tr>)}</tbody></table></div>
         </section>
