@@ -13,5 +13,6 @@ export const navigation = [
   { key: "bons-cadeaux", icon: "□", label: "Bons cadeaux · Scan QR", href: "/bons-cadeaux" },
   { key: "hygiene", icon: "✓", label: "Hygiène", href: "/hygiene" },
   { key: "saisie", icon: "＋", label: "Saisie manuelle", href: "/?tab=saisie" },
+  { key: "securite", icon: "⛨", label: "Sécurité", href: "/securite" },
 ];
 

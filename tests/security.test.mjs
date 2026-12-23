@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {inspectMessage} from "../lib/security-mail.mjs";
+import {auditDomain,configuredDomains,verifyDirection} from "../lib/security-server.mjs";
+test("signaux de fraude bancaire",()=>assert.equal(inspectMessage("URGENT nouveau RIB").length,2));
+test("message ordinaire",()=>assert.deepEqual(inspectMessage("Bonjour, merci pour votre réservation"),[]));
+test("liens et codes",()=>assert.equal(inspectMessage("code de sécurité https://example.com").length,2));
+test("domaines autorisés",()=>assert.deepEqual(configuredDomains("Exemple.fr,exemple.fr,http://evil, a..fr"),["exemple.fr"]));
+test("DNS présent et DMARC en observation",async()=>{const r=await auditDomain("example.com",["mail"],async n=>n.startsWith("_dmarc")?[["v=DMARC1; p=none"]]:n.includes("_domainkey")?[["v=DKIM1; p=abc"]]:[["v=spf1 ","-all"]]);assert.equal(r.spf,"present");assert.equal(r.policy,"none");assert.equal(r.dkim[0].status,"present");});
+test("DNS erreur technique distincte de l'absence",async()=>{const r=await auditDomain("example.com",[],async()=>{throw Object.assign(new Error(),{code:"ETIMEOUT"})});assert.equal(r.spf,"unknown");assert.equal(r.dmarc,"unknown");});
+test("DNS doublon signalé",async()=>{const r=await auditDomain("example.com",[],async()=>[["v=spf1 -all"],["v=spf1 ~all"]]);assert.equal(r.spf,"multiple");});
+const config={url:"https://example.com",key:"test"};
+const response=x=>({ok:true,json:async()=>x});
+test("refus sans jeton",async()=>assert.equal(await verifyDirection("",config,()=>{throw Error("unexpected")}),null));
+test("refus d'un compte équipe",async()=>assert.equal(await verifyDirection("token",config,async url=>response(url.includes("/auth/")?{id:"user"}:[{role:"reservation_staff"}])),null));
+test("direction et MFA enregistrée",async()=>assert.deepEqual(await verifyDirection("token",config,async url=>response(url.includes("/auth/")?{id:"user",factors:[{status:"verified"}]}:[{role:"direction"}])),{mfa:true}));
