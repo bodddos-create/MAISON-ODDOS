@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auditDomain, configuredDomains, verifyDirection } from "../../../lib/security-server.mjs";
+import { auditDomain, auditMx, configuredDomains, verifyDirection } from "../../../lib/security-server.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,8 +18,8 @@ export async function GET(request) {
       const id=domain+":"+selectors.join(",");
       const prior=cache.get(id);
       if (prior && Date.now()-prior.time<300000) return prior.result;
-      const result=await auditDomain(domain,selectors);
-      const entry={...result, checkedAt:new Date().toISOString()};
+      const [result,mx]=await Promise.all([auditDomain(domain,selectors),auditMx(domain)]);
+      const entry={...result,mx, checkedAt:new Date().toISOString()};
       cache.set(id,{time:Date.now(),result:entry});
       return entry;
     }));
