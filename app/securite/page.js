@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import PilotageFrame from "../PilotageFrame";
 import { inspectMessage } from "../../lib/security-mail.mjs";
@@ -9,29 +9,33 @@ const sb=createClient("https://ldwgsogeqreywbqulqyj.supabase.co","sb_publishable
 const labels={present:"Enregistrement trouvé",missing:"Absent sur ce nom",multiple:"Plusieurs enregistrements",unknown:"Contrôle indisponible"};
 const Badge=({state,children})=><span className={"securityBadge "+state}>{children || labels[state] || state}</span>;
 export default function SecurityPage(){
+  const generation=useRef(0);
   const [report,setReport]=useState(null);
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(true);
   const [sample,setSample]=useState("");
   const [notices,setNotices]=useState(null);
   async function check(){
+    const version=++generation.current;
     setBusy(true);setMessage("");setReport(null);
     try {
       const {data}=await sb.auth.getSession();
+      if(version!==generation.current)return;
       if(!data.session){setMessage("Connectez-vous avec votre compte direction.");return;}
       const res=await fetch("/api/securite",{headers:{Authorization:"Bearer "+data.session.access_token},cache:"no-store"});
       const result=await res.json();
+      if(version!==generation.current)return;
       if(!res.ok){setMessage(result.error || "Contrôle indisponible.");return;}
       setReport(result);
-    } catch {setMessage("Connexion au service de sécurité impossible.");}
-    finally{setBusy(false);}
+    } catch {if(version===generation.current)setMessage("Connexion au service de sécurité impossible.");}
+    finally{if(version===generation.current)setBusy(false);}
   }
   useEffect(()=>{
     check();
     const {data:{subscription}}=sb.auth.onAuthStateChange(event=>{
-      if(event==="SIGNED_OUT"){setReport(null);setSample("");setNotices(null);setMessage("Session terminée.");}
+      if(event==="SIGNED_OUT"){generation.current++;setBusy(false);setReport(null);setSample("");setNotices(null);setMessage("Session terminée.");}
     });
-    return ()=>subscription.unsubscribe();
+    return ()=>{generation.current++;subscription.unsubscribe();};
   },[]);
   return <PilotageFrame current="securite" title="Centre de sécurité" subtitle="Protection des accès et de la messagerie" actions={<button disabled={busy} onClick={check}>{busy?"Contrôle en cours…":"Actualiser"}</button>}>
     <div className="securityDeck">
