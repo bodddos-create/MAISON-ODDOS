@@ -35,7 +35,23 @@ const parisToday = () => new Intl.DateTimeFormat("en-CA", {
   month: "2-digit",
   day: "2-digit",
 }).format(new Date());
-const csvValue = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+const csvValue = (value) => {
+  const text = String(value ?? "");
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+};
+const splitCustomerName = (value) => {
+  // Le formulaire de réservation demande « Nom et prénom ».
+  const parts = String(value ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return ["", parts[0] || ""];
+  const isUpper = (part) => part === part.toLocaleUpperCase("fr") && part !== part.toLocaleLowerCase("fr");
+  const trailing = parts.findIndex((part) => isUpper(part));
+  if (trailing > 0 && parts.slice(trailing).every(isUpper)) {
+    return [parts.slice(0, trailing).join(" "), parts.slice(trailing).join(" ")];
+  }
+  let surnameLength = 1;
+  while (surnameLength < parts.length - 1 && isUpper(parts[surnameLength]) && isUpper(parts[0])) surnameLength++;
+  return [parts.slice(surnameLength).join(" "), parts.slice(0, surnameLength).join(" ")];
+};
 const euro = (value) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(Number(value || 0));
 const menuBucket = "business-documents";
 const maxMenuSize = 10 * 1024 * 1024;
@@ -711,7 +727,7 @@ export default function ReservationsAdmin() {
 
   function exportCustomerEmails() {
     const selectedRows = reservations.filter((reservation) => (
-      reservation.email &&
+      String(reservation.email ?? "").trim() &&
       (reservationEstablishment === "all" || reservation.establishment_id === reservationEstablishment)
     ));
     const customersByEmail = new Map();
@@ -727,20 +743,24 @@ export default function ReservationsAdmin() {
     ));
     if (!customers.length) return setMessage("Aucune adresse e-mail à exporter pour cette sélection.");
     const lines = [
-      ["Nom", "E-mail", "Téléphone", "Restaurant", "Dernière réservation"],
-      ...customers.map((reservation) => [
-        reservation.customer_name,
-        reservation.email,
-        reservation.phone,
-        names[reservation.establishment_id] || "Restaurant",
-        reservation.reservation_date,
-      ]),
+      ["First Name", "Last Name", "Email", "Phone", "Address", "City", "Country", "Company", "Label"],
+      ...customers.map((reservation) => {
+        const [firstName, lastName] = splitCustomerName(reservation.customer_name);
+        return [
+          firstName,
+          lastName,
+          String(reservation.email).trim(),
+          reservation.phone,
+          "", "", "", "",
+          names[reservation.establishment_id] || "Restaurant",
+        ];
+      }),
     ];
-    const csv = `\uFEFF${lines.map((line) => line.map(csvValue).join(";")).join("\r\n")}`;
+    const csv = lines.map((line) => line.map(csvValue).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `clients-reservations-${reservationEstablishment === "all" ? "maison-oddos" : (names[reservationEstablishment] || "restaurant").toLowerCase().replaceAll(" ", "-")}.csv`;
+    link.download = `clients-wix-${reservationEstablishment === "all" ? "maison-oddos" : (names[reservationEstablishment] || "restaurant").toLowerCase().replaceAll(" ", "-")}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -995,7 +1015,7 @@ export default function ReservationsAdmin() {
                 {establishments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label> : <div className="formCard"><b>{names[profile.establishment_id] || establishments[0]?.name || "Votre restaurant"}</b></div>}
-            {isManagement && <button className="secondary" onClick={exportCustomerEmails}>Exporter les e-mails clients</button>}
+            {isManagement && <button className="secondary" onClick={exportCustomerEmails}>Exporter les e-mails clients (Wix)</button>}
           </div>
           <div className="reservationFilters">
             {[["upcoming", "À venir"], ["pending", "À confirmer"], ["all", "Toutes à venir"], ["absent", "Absents"], ["blocks", "Adresses bannies"]].map(([value, label]) => <button key={value} className={filter === value ? "active" : "secondary"} onClick={() => setFilter(value)}>{label}</button>)}
