@@ -8,7 +8,6 @@ const sb = createClient(
   "https://ldwgsogeqreywbqulqyj.supabase.co",
   "sb_publishable_heJuVcHJZcNkQm2w5Q2dIA_bUTPZTOE",
 );
-const COLORS = ["#185c2b", "#2474d8", "#e62b26", "#f39a0a"];
 const MONTHS = [
   "Janvier",
   "Février",
@@ -76,101 +75,73 @@ function periodDates(reference, mode) {
   return dates;
 }
 
-function ComparisonChart({ years, series, labels }) {
-  const width = 920;
-  const height = 360;
-  const left = 70;
-  const right = 24;
-  const top = 28;
-  const bottom = 48;
-  const max = Math.max(1, ...years.flatMap((year) => series[year] || []));
-  const x = (index) =>
-    left + (index * (width - left - right)) / Math.max(1, labels.length - 1);
-  const y = (value) =>
-    height - bottom - (Number(value || 0) / max) * (height - top - bottom);
-  const path = (values) =>
-    values
-      .map(
-        (value, index) =>
-          `${index ? "L" : "M"}${x(index).toFixed(1)} ${y(value).toFixed(1)}`,
-      )
-      .join(" ");
-  const labelIndexes = [
-    ...new Set([
-      0,
-      Math.floor((labels.length - 1) / 3),
-      Math.floor(((labels.length - 1) * 2) / 3),
-      labels.length - 1,
-    ]),
-  ];
+function ComparisonChart({ years, monthly }) {
+  const colors = ["#596743", "#c5ac74", "#667f91"];
+  const values = monthly.flatMap(({ values }) =>
+    years.map((year) => values[year]).filter(Number.isFinite),
+  );
+  const min = Math.min(0, ...values);
+  const max = Math.max(1, ...values);
+  const plot = { left: 86, right: 954, top: 20, bottom: 276 };
+  const groupWidth = (plot.right - plot.left) / monthly.length;
+  const barWidth = 15;
+  const barGap = 3;
+  const groupBarsWidth = years.length * barWidth + (years.length - 1) * barGap;
+  const y = (value) => plot.bottom - ((value - min) / (max - min)) * (plot.bottom - plot.top);
 
   return (
-    <div style={{ overflowX: "auto" }}>
-      <div style={{ minWidth: 720 }}>
-        <div
-          style={{
-            display: "flex",
-            gap: 18,
-            flexWrap: "wrap",
-            justifyContent: "center",
-            marginBottom: 10,
-            fontWeight: 800,
-          }}
-        >
-          {years.map((year, index) => (
-            <span key={year} style={{ color: COLORS[index] }}>
-              ● {index === 0 ? "N" : `N−${index}`} · {year}
-            </span>
-          ))}
-        </div>
+    <>
+      <div style={{ overflowX: "auto" }}>
         <svg
-          viewBox={`0 0 ${width} ${height}`}
-          style={{ width: "100%", height: 360, background: "#fff" }}
-          aria-label="Comparaison du chiffre d’affaires cumulé"
+          viewBox="0 0 970 316"
+          style={{ display: "block", width: "100%", minWidth: 760 }}
+          role="img"
+          aria-label="Chiffre d’affaires mensuel comparé sur trois années"
         >
-          {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-            const value = max * ratio;
+          {[...new Set([min, min + (max - min) / 4, min + (max - min) / 2, min + (max - min) * .75, max, 0])].map((value) => (
+            <g key={value}>
+              <line x1={plot.left} x2={plot.right} y1={y(value)} y2={y(value)} stroke={value === 0 ? "#d9d8cd" : "#ebeae3"} />
+              <text x={plot.left - 10} y={y(value) + 4} textAnchor="end" fontSize="11" fill="#5f665e">{money(value)}</text>
+            </g>
+          ))}
+          {monthly.map(({ month, values }, index) => {
+            const center = plot.left + groupWidth * (index + .5);
             return (
-              <g key={ratio}>
-                <line
-                  x1={left}
-                  y1={y(value)}
-                  x2={width - right}
-                  y2={y(value)}
-                  stroke="#dfe3dd"
-                />
-                <text x="4" y={y(value) + 4} fontSize="11" fill="#5f665e">
-                  {money(value)}
+              <g key={month}>
+                {years.map((year, yearIndex) => {
+                  const value = values[year];
+                  if (!Number.isFinite(value)) return null;
+                  return (
+                    <rect
+                      key={year}
+                      x={center - groupBarsWidth / 2 + yearIndex * (barWidth + barGap)}
+                      y={Math.min(y(value), y(0))}
+                      width={barWidth}
+                      height={Math.abs(y(value) - y(0))}
+                      rx="3"
+                      fill={colors[yearIndex]}
+                    >
+                      <title>{month} {year} · {money(value)}</title>
+                    </rect>
+                  );
+                })}
+                <text x={center} y="300" textAnchor="middle" fontSize="12" fill="#5f665e">
+                  {month.length > 4 ? month.slice(0, 3) + "." : month}
                 </text>
               </g>
             );
           })}
-          {years.map((year, index) => (
-            <path
-              key={year}
-              d={path(series[year])}
-              fill="none"
-              stroke={COLORS[index]}
-              strokeWidth={index === 0 ? 5 : 3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ))}
-          {labelIndexes.map((index) => (
-            <text
-              key={index}
-              x={x(index)}
-              y={height - 15}
-              textAnchor="middle"
-              fontSize="12"
-              fill="#5f665e"
-            >
-              {labels[index]}
-            </text>
-          ))}
         </svg>
       </div>
-    </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, paddingTop: 10, borderTop: "1px solid #e4e1d7" }}>
+        {years.map((year, index) => (
+          <span key={year}>
+            <span aria-hidden="true" style={{ color: colors[index] }}>● </span>
+            {index === 0 ? "N" : `N−${index}`} · {year}
+          </span>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -322,10 +293,8 @@ export default function EvolutionCA() {
       });
     const labels = periodDates(reference, mode);
     const stats = {};
-    const series = {};
 
     years.forEach((year) => {
-      const amountByDay = {};
       const yearRows = normalized.filter((sale) => {
         const date = String(sale.business_date || "");
         if (!date.startsWith(`${year}-`)) return false;
@@ -339,16 +308,7 @@ export default function EvolutionCA() {
         return labels.includes(monthDay);
       });
 
-      yearRows.forEach((sale) => {
-        const monthDay = String(sale.business_date).slice(5, 10);
-        amountByDay[monthDay] = (amountByDay[monthDay] || 0) + sale.ca;
-      });
-
-      let cumulative = 0;
-      series[year] = labels.map((label) => {
-        cumulative += amountByDay[label] || 0;
-        return cumulative;
-      });
+      const revenue = yearRows.reduce((sum, sale) => sum + sale.ca, 0);
       const covers = yearRows.reduce((sum, sale) => sum + sale.covers, 0);
       const hasMonthlyHistory = yearRows.some((sale) => sale.historicalMonth);
       const computedOpenUnits = new Set(
@@ -358,11 +318,11 @@ export default function EvolutionCA() {
       ).size;
       const openUnits = hasMonthlyHistory ? null : computedOpenUnits;
       stats[year] = {
-        ca: cumulative,
+        ca: revenue,
         covers,
         openUnits,
-        average: openUnits ? cumulative / openUnits : null,
-        ticket: covers ? cumulative / covers : 0,
+        average: openUnits ? revenue / openUnits : null,
+        ticket: covers ? revenue / covers : 0,
       };
     });
 
@@ -403,7 +363,7 @@ export default function EvolutionCA() {
         ? stats[currentYear].ca * (priorFull / stats[currentYear - 1].ca)
         : null;
 
-    return { labels, stats, series, monthly, projection, annualTotals };
+    return { stats, monthly, projection, annualTotals };
   }, [
     sales,
     vatLines,
@@ -545,12 +505,8 @@ export default function EvolutionCA() {
         </div>
 
         <div className="formCard" style={{ marginTop: 22 }}>
-          <h2>Courbes cumulées N à N−3</h2>
-          <ComparisonChart
-            years={years}
-            series={report.series}
-            labels={report.labels}
-          />
+          <h2>Chiffre d’affaires mois par mois</h2>
+          <ComparisonChart years={years.slice(0, 3)} monthly={report.monthly} />
         </div>
 
         <h2 style={{ marginTop: 28 }}>Synthèse des quatre années</h2>
