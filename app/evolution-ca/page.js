@@ -275,7 +275,8 @@ export default function EvolutionCA() {
           `${row.establishment_id}|${String(row.business_date).slice(0, 7)}`,
       ),
     );
-    const normalized = [...liveRows, ...historicalDays]
+    const dailyRows = [...liveRows, ...historicalDays];
+    const normalized = dailyRows
       .filter(
         (row) =>
           !monthlyKeys.has(
@@ -295,7 +296,7 @@ export default function EvolutionCA() {
     const stats = {};
 
     years.forEach((year) => {
-      const yearRows = normalized.filter((sale) => {
+      const isInPeriod = (sale) => {
         const date = String(sale.business_date || "");
         if (!date.startsWith(`${year}-`)) return false;
         const monthDay = date.slice(5, 10);
@@ -306,14 +307,16 @@ export default function EvolutionCA() {
           return false;
         }
         return labels.includes(monthDay);
-      });
+      };
+      const yearRows = normalized.filter(isInPeriod);
 
       const revenue = yearRows.reduce((sum, sale) => sum + sale.ca, 0);
       const covers = yearRows.reduce((sum, sale) => sum + sale.covers, 0);
       const hasMonthlyHistory = yearRows.some((sale) => sale.historicalMonth);
+      const averageRows = (hasMonthlyHistory ? dailyRows.filter(isInPeriod) : yearRows)
+        .filter((sale) => sale.ca > 0);
       const computedOpenUnits = new Set(
-        yearRows
-          .filter((sale) => sale.ca > 0)
+        averageRows
           .map((sale) => `${sale.establishment_id}|${sale.business_date}`),
       ).size;
       const openUnits = hasMonthlyHistory ? null : computedOpenUnits;
@@ -321,7 +324,10 @@ export default function EvolutionCA() {
         ca: revenue,
         covers,
         openUnits,
-        average: openUnits ? revenue / openUnits : null,
+        average: computedOpenUnits
+          ? (hasMonthlyHistory ? averageRows.reduce((sum, sale) => sum + sale.ca, 0) : revenue) / computedOpenUnits
+          : null,
+        detailedDays: hasMonthlyHistory ? computedOpenUnits : 0,
         ticket: covers ? revenue / covers : 0,
       };
     });
@@ -486,6 +492,9 @@ export default function EvolutionCA() {
             <strong>
               {current.average == null ? "—" : money(current.average)}
             </strong>
+            {current.detailedDays > 0 && (
+              <small>Sur {current.detailedDays.toLocaleString("fr-FR")} jours avec ventes détaillées</small>
+            )}
           </article>
           <article className="card">
             <span>Couverts</span>
